@@ -45,20 +45,20 @@ object DomainCheck {
     internal fun scan(lines: Sequence<String>, candidates: Set<String>, source: String): List<Hit> {
         val hits = mutableListOf<Hit>()
         for (raw in lines) {
-            val line = raw.trim()
-            if (line.isEmpty() || line[0] == '#') continue
-            val allow = line.startsWith("@@")
-            val domain = if (allow) line.substring(2) else line
-            if (domain in candidates) hits += Hit(source, domain, allow)
+            val rule = RuleParser.readNormalized(raw) ?: continue
+            if (rule.domain in candidates) hits += Hit(source, rule.domain, rule is Rule.Allow)
         }
         return hits
     }
 
-    /** 使っているリストを 1 つずつ、(リストの名前, 正規化済みの行) で渡す。ファイルを読むのでメインスレッドで呼ばない。 */
+    /**
+     * 使っているリストを 1 つずつ、(リストの名前, 正規化済みの行) で渡す。ファイルを読むのでメインスレッドで呼ばない。
+     * 一覧を取ったあとに消されたファイルは飛ばす。
+     */
     internal fun eachList(context: Context, action: (source: String, lines: Sequence<String>) -> Unit) {
         val files = BlockList.downloadedFiles(context)
         for (file in files) {
-            file.bufferedReader().useLines { action(sourceName(context, file.name.removeSuffix(".txt")), it) }
+            BlockList.readLinesIfPresent(file) { action(sourceName(context, file.name.removeSuffix(".txt")), it) }
         }
         if (BlockList.bundledInUse(context, files)) {
             BlockList.openBundled(context).bufferedReader().useLines { action(sourceName(context, BlockList.BUNDLED_SOURCE_ID), it) }

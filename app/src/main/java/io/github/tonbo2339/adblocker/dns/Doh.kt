@@ -18,8 +18,10 @@ object Doh {
     class Reply(val body: ByteArray, val keepAlive: Boolean)
 
     fun request(host: String, path: String, dns: ByteArray): ByteArray {
+        // IPv6 アドレスは [ ] で囲む (RFC 3986。名前には ":" が入らない)
+        val hostHeader = if (':' in host) "[$host]" else host
         val head = "POST $path HTTP/1.1\r\n" +
-            "Host: $host\r\n" +
+            "Host: $hostHeader\r\n" +
             "Accept: $MEDIA_TYPE\r\n" +
             "Content-Type: $MEDIA_TYPE\r\n" +
             "Content-Length: ${dns.size}\r\n" +

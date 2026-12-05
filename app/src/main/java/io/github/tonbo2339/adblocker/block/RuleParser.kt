@@ -24,6 +24,19 @@ object RuleParser {
         is Rule.Allow -> "@@" + rule.domain
     }
 
+    /**
+     * format() で書いた行 (と同梱リストの行) を読む。空行と "#" のコメントは null。
+     * 自分で書いたファイルなので、parse() のような検証はしない。
+     */
+    fun readNormalized(rawLine: String): Rule? {
+        val line = rawLine.trim()
+        return when {
+            line.isEmpty() || line[0] == '#' -> null
+            line.startsWith("@@") -> Rule.Allow(line.substring(2))
+            else -> Rule.Block(line)
+        }
+    }
+
     fun parse(rawLine: String): Rule? {
         val line = rawLine.trim()
         if (line.isEmpty() || line[0] == '#' || line[0] == '!' || line[0] == '[') return null

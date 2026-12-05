@@ -73,4 +73,16 @@ class RuleParserTest {
             assertEquals(rule, RuleParser.parse(RuleParser.format(rule)))
         }
     }
+
+    @Test
+    fun readNormalizedReadsFormattedLines() {
+        for (rule in listOf(block("a.example.com"), allow("b.example.com"))) {
+            assertEquals(rule, RuleParser.readNormalized(RuleParser.format(rule)))
+        }
+        assertEquals(block("c.example.com"), RuleParser.readNormalized("  c.example.com \r"))
+        assertNull(RuleParser.readNormalized(""))
+        assertNull(RuleParser.readNormalized("   "))
+        assertNull(RuleParser.readNormalized("# comment"))
+        assertNull(RuleParser.readNormalized("  # indented comment"))
+    }
 }

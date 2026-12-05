@@ -1,6 +1,7 @@
 package io.github.tonbo2339.adblocker.block
 
 import android.content.Context
+import io.github.tonbo2339.adblocker.log.DebugLog
 import io.github.tonbo2339.adblocker.log.SessionStats
 
 /**
@@ -9,6 +10,8 @@ import io.github.tonbo2339.adblocker.log.SessionStats
  * (リストごとの集合を常に持つと、メモリが増えるため)。同じドメインが複数のリストに載っていれば、それぞれに数える。
  */
 object ListBreakdown {
+    private const val TAG = "ListBreakdown"
+
     /** 再計算の最短の間隔 (ファイルを読むので、統計を開いている間も頻繁には行わない)。 */
     private const val MIN_INTERVAL_MS = 15_000L
 
@@ -57,6 +60,10 @@ object ListBreakdown {
                     }
                 }
                 onDone()
+            } catch (e: Exception) {
+                // ファイルを読めなかった等。ここで落ちるとアプリごと終わるので、記録して、次の間隔まで数え直さない
+                DebugLog.w(TAG, "breakdown failed", e)
+                synchronized(this) { computedAt = System.currentTimeMillis() }
             } finally {
                 synchronized(this) { running = false }
             }
@@ -82,9 +89,8 @@ object ListBreakdown {
     internal fun count(lines: Sequence<String>, index: Map<String, List<String>>, counts: Map<String, Int>): Int {
         val matched = HashSet<String>()
         for (raw in lines) {
-            val line = raw.trim()
-            if (line.isEmpty() || line[0] == '#' || line.startsWith("@@")) continue
-            index[line]?.let { matched += it }
+            val rule = RuleParser.readNormalized(raw) as? Rule.Block ?: continue
+            index[rule.domain]?.let { matched += it }
         }
         return matched.sumOf { counts.getValue(it) }
     }

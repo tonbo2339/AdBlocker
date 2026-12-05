@@ -2,6 +2,7 @@ package io.github.tonbo2339.adblocker.dns
 
 import android.net.VpnService
 import android.util.Log
+import io.github.tonbo2339.adblocker.block.IpRule
 import io.github.tonbo2339.adblocker.log.DebugLog
 import java.io.DataInputStream
 import java.io.IOException
@@ -79,10 +80,12 @@ class EncryptedDnsClient(private val vpn: VpnService, val server: EncryptedDns, 
         const val MAX_IDLE_CONNECTIONS = 4
 
         /**
-         * つながらなかったら、この間は試さずに通常の DNS を使う。
+         * つながらなかったら、この間は試さずに通常の DNS を使う (続けて失敗するたびに倍、上限は RETRY_MAX_MS)。
          * 853 番を塞いでいる回線で、問い合わせのたびに接続のタイムアウトを待たないようにする。
+         * 回線が替わるとクライアントごと作り直す (resetEncrypted) ので、待つ時間は前の回線から持ち越さない。
          */
         const val RETRY_AFTER_FAILURE_MS = 30_000L
+        const val RETRY_MAX_MS = 10 * 60_000L
     }
 
     private class Connection(val socket: SSLSocket) {
@@ -100,23 +103,24 @@ class EncryptedDnsClient(private val vpn: VpnService, val server: EncryptedDns, 
     @Volatile
     private var closed = false
 
-    @Volatile
-    private var failedUntil = 0L
+    /** 失敗したあと、しばらく試さない・試し直すのは 1 件だけ、を決める。 */
+    private val retry = RetryGate(RETRY_AFTER_FAILURE_MS, RETRY_MAX_MS)
 
     /** 最後につながったアドレスの位置 (次はここから試す。届かないアドレスのタイムアウトを毎回待たないため)。 */
     @Volatile
     private var preferred = 0
 
     /** 問い合わせて応答を返す。失敗したら null (呼び出し側は通常の DNS に切り替える)。 */
-    fun query(dns: ByteArray): ByteArray? {
-        if (System.currentTimeMillis() < failedUntil) return null
+    fun query(dns: ByteArray): ByteArray? = retry.attempt { tryQuery(dns) }
+
+    /** null なら失敗 (しばらく通常の DNS にする。問い合わせのたびにタイムアウトを待たない)。 */
+    private fun tryQuery(dns: ByteArray): ByteArray? {
         // 使い回した接続が切れていたら、新しい接続で 1 回だけやり直す
         repeat(2) { attempt ->
             val conn = (if (attempt == 0) takeIdle() else null) ?: try {
                 connect()
             } catch (e: IOException) {
-                DebugLog.w(TAG, "connect to ${server.host} failed; using normal DNS for 30 s", e)
-                failedUntil = System.currentTimeMillis() + RETRY_AFTER_FAILURE_MS
+                DebugLog.w(TAG, "connect to ${server.host} failed; using normal DNS for a while", e)
                 return null
             }
             try {
@@ -126,11 +130,7 @@ class EncryptedDnsClient(private val vpn: VpnService, val server: EncryptedDns, 
             } catch (e: IOException) {
                 Log.d(TAG, "query over ${server.host} failed: $e")
                 close(conn)
-                // 新しい接続でも答えなければ、しばらく通常の DNS にする (問い合わせのたびにタイムアウトを待たない)
-                if (attempt == 1) {
-                    DebugLog.w(TAG, "${server.host} did not answer; using normal DNS for 30 s", e)
-                    failedUntil = System.currentTimeMillis() + RETRY_AFTER_FAILURE_MS
-                }
+                if (attempt == 1) DebugLog.w(TAG, "${server.host} did not answer; using normal DNS for a while", e)
             }
         }
         return null
@@ -179,7 +179,10 @@ class EncryptedDnsClient(private val vpn: VpnService, val server: EncryptedDns, 
             plain.soTimeout = TIMEOUT_MS
             val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
             val ssl = factory.createSocket(plain, server.host, mode.port, true) as SSLSocket
-            ssl.sslParameters = ssl.sslParameters.apply { serverNames = listOf(SNIHostName(server.host)) }
+            // SNI には名前だけを入れる (IP アドレスは入れられない。SNIHostName が IllegalArgumentException を投げる)
+            if (!IpRule.isLiteral(server.host)) {
+                ssl.sslParameters = ssl.sslParameters.apply { serverNames = listOf(SNIHostName(server.host)) }
+            }
             ssl.startHandshake()
             // 証明書がこのサーバーの名前のものか確かめる (握手だけでは名前は確かめられない)
             if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(server.host, ssl.session)) {
@@ -187,9 +190,10 @@ class EncryptedDnsClient(private val vpn: VpnService, val server: EncryptedDns, 
                 throw IOException("certificate does not match ${server.host}")
             }
             return Connection(ssl).also { open += it }
-        } catch (e: IOException) {
+        } catch (e: Exception) {
+            // IOException 以外で失敗しても、ソケットを閉じてから、つながらなかった扱い (通常の DNS に切り替える) にする
             plain.close()
-            throw e
+            throw e as? IOException ?: IOException(e)
         }
     }
 

@@ -27,6 +27,14 @@ class DohTest {
     }
 
     @Test
+    fun ipv6HostIsBracketedInHostHeader() {
+        val v6 = String(Doh.request("2001:db8::1", "/dns-query", byteArrayOf(1)), Charsets.ISO_8859_1)
+        assertTrue("Host: [2001:db8::1]\r\n" in v6)
+        val v4 = String(Doh.request("192.0.2.1", "/dns-query", byteArrayOf(1)), Charsets.ISO_8859_1)
+        assertTrue("Host: 192.0.2.1\r\n" in v4)
+    }
+
+    @Test
     fun readsBodyByContentLength() {
         val reply = read("HTTP/1.1 200 OK\r\ncontent-type: application/dns-message\r\nContent-Length: 4\r\n\r\n", byteArrayOf(9, 8, 7, 6))
         assertArrayEquals(byteArrayOf(9, 8, 7, 6), reply.body)

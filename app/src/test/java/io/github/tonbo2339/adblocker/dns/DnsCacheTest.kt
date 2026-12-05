@@ -61,4 +61,21 @@ class DnsCacheTest {
         assertEquals(1, cache.size)
         assertNull(cache.get(q, Dns.parseQuestion(q)!!))
     }
+
+    @Test
+    fun answerFetchedBeforeClearIsNotRemembered() {
+        val cache = DnsCache(now = { 1_000_000L })
+        val q = query(0x2222)
+        val question = Dns.parseQuestion(q)!!
+        // 転送を始めたときの世代を覚えておき、転送の間に回線が替わって clear() された
+        val generation = cache.generation
+        cache.clear()
+        cache.put(q, question, response(), generation = generation)
+        assertNull(cache.get(q, question))
+        assertEquals(0, cache.size)
+
+        // clear() のあとに始めた転送の答えは覚える
+        cache.put(q, question, response(), generation = cache.generation)
+        assertNotNull(cache.get(q, question))
+    }
 }

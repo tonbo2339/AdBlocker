@@ -7,6 +7,7 @@ import io.github.tonbo2339.adblocker.BuildConfig
 import io.github.tonbo2339.adblocker.data.Prefs
 import io.github.tonbo2339.adblocker.log.DebugLog
 import java.io.File
+import java.io.FileNotFoundException
 
 /**
  * ブロック対象ドメインの集合。
@@ -90,30 +91,42 @@ object BlockList {
         } else {
             val blocked = DomainSet.Builder()
             val allowed = DomainSet.Builder()
-            for (f in files) f.bufferedReader().useLines { addNormalized(it, blocked, allowed) }
+            var allRead = true
+            for (f in files) {
+                if (readLinesIfPresent(f) { addNormalized(it, blocked, allowed) } == null) allRead = false
+            }
             if (useBundled) openBundled(context).bufferedReader().useLines { addNormalized(it, blocked, allowed) }
             ALWAYS_ALLOWED.forEach { allowed.add(it) }
             rules = Rules(blocked.build(), allowed.build())
-            BlockListCache.write(cacheFile, key, rules.blocked, rules.allowed)
+            // 読めなかったファイルがあれば、key (そのファイルがある前提で作った) と中身が合わないので保存しない
+            if (allRead) BlockListCache.write(cacheFile, key, rules.blocked, rules.allowed)
         }
         loaded = true
         DebugLog.i(TAG, "${rules.blocked.size} domains (${if (cached != null) "cache" else "lists"}, ${SystemClock.elapsedRealtime() - started} ms)")
     }
 
-    /**
-     * 正規化済みの行 (RuleParser.format の出力と同梱リスト: ドメイン、"@@ドメイン"、"#" コメント) を読む。
-     * 自分で書いたファイルなので、取得時のような検証はしない。
-     */
+    /** 正規化済みの行 (RuleParser.format の出力と同梱リスト) を読む。 */
     private fun addNormalized(lines: Sequence<String>, blocked: DomainSet.Builder, allowed: DomainSet.Builder) {
         for (raw in lines) {
-            val line = raw.trim()
-            when {
-                line.isEmpty() || line[0] == '#' -> {}
-                line.startsWith("@@") -> allowed.add(line.substring(2))
-                else -> blocked.add(line)
+            when (val rule = RuleParser.readNormalized(raw)) {
+                null -> {}
+                is Rule.Allow -> allowed.add(rule.domain)
+                is Rule.Block -> blocked.add(rule.domain)
             }
         }
     }
+
+    /**
+     * リストのファイルを 1 行ずつ読む。ファイルが無ければ null。
+     * 一覧を取ってから開くまでの間に、取得元をやめたファイルが消される (BlockListUpdater.removeUnused) ことがあるので、
+     * 消えていたら「無い」扱いにする (例外で VPN が止まったり、アプリが落ちたりしないように)。
+     */
+    internal fun <T> readLinesIfPresent(file: File, block: (Sequence<String>) -> T): T? =
+        try {
+            file.bufferedReader().useLines(block)
+        } catch (_: FileNotFoundException) {
+            null
+        }
 
     /**
      * 名前そのものか、その親ドメインがリストにあればブロック (ads.example.com → example.com も見る)。

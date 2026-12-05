@@ -57,25 +57,43 @@ internal class QueryHandler(
             answer(query, question, verdict, cached, ownerOf(query), out, QueryLog.FROM_CACHE)
             return
         }
+        // 転送している間に回線が替わってキャッシュが消されたら、古い回線の答えは覚えない
+        val generation = cache.generation
         executor.execute {
-            // 転送する間、アプリは答えを待ってソケットを開けたままなので、読み取りスレッドの外で調べてよい
-            val app = ownerOf(query)
-            val started = System.nanoTime()
-            val response = forwarder.forward(query.dns)
-            if (response == null) {
-                DnsDebugStats.failed { upstream.servers() }
-                // 転送先が 1 つも答えなかった。何も返さないとアプリはタイムアウトまで待つので、すぐ失敗を知らせる
-                SessionStats.recordNoAnswer()
-                record(question.name, verdict, app = app, ms = QueryLog.NO_ANSWER)
-                writePacket(out, Packets.buildResponse(query, Dns.servfail(query.dns, question)))
-                return@execute
+            // 転送のスレッドから例外が漏れると、プロセスごと落ちる (VPN は START_STICKY なので、起動のたびに落ち続ける)
+            try {
+                forwardAndAnswer(query, question, verdict, key, generation, out)
+            } catch (e: Exception) {
+                DebugLog.w(VPN_TAG, "forward task failed", e)
             }
-            val ms = (System.nanoTime() - started) / 1_000_000
-            DnsDebugStats.forwarded(ms)
-            SessionStats.recordForwarded(ms)
-            cache.put(query.dns, question, response, key)
-            answer(query, question, verdict, response, app, out, ms.toInt())
         }
+    }
+
+    /** 転送して答えを返す (転送のスレッドで呼ぶ)。 */
+    private fun forwardAndAnswer(query: DnsQuery, question: Question, verdict: Verdict, key: String, generation: Int, out: FileOutputStream) {
+        // 転送する間、アプリは答えを待ってソケットを開けたままなので、読み取りスレッドの外で調べてよい
+        val app = ownerOf(query)
+        val started = System.nanoTime()
+        val response = try {
+            forwarder.forward(query.dns)
+        } catch (e: Exception) {
+            // 想定外の失敗 (IOException 以外) も、転送先が答えなかったのと同じに扱い、SERVFAIL を返す
+            DebugLog.w(VPN_TAG, "forward failed", e)
+            null
+        }
+        if (response == null) {
+            DnsDebugStats.failed { upstream.servers() }
+            // 転送先が 1 つも答えなかった。何も返さないとアプリはタイムアウトまで待つので、すぐ失敗を知らせる
+            SessionStats.recordNoAnswer()
+            record(question.name, verdict, app = app, ms = QueryLog.NO_ANSWER)
+            writePacket(out, Packets.buildResponse(query, Dns.servfail(query.dns, question)))
+            return
+        }
+        val ms = (System.nanoTime() - started) / 1_000_000
+        DnsDebugStats.forwarded(ms)
+        SessionStats.recordForwarded(ms)
+        cache.put(query.dns, question, response, key, generation)
+        answer(query, question, verdict, response, app, out, ms.toInt())
     }
 
     /** 転送先 (またはキャッシュ) の答えを返す。答えの中身 (CNAME 隠し・IP) でブロックすることもある。 */

@@ -24,6 +24,20 @@ class UpstreamDns(context: Context, private val onChange: () -> Unit = {}) {
         private const val TAG = "UpstreamDns"
         private val PUBLIC: List<InetAddress> =
             listOf("1.1.1.1", "8.8.8.8").map { InetAddress.getByName(it) }
+
+        /**
+         * 転送先を試す順に並べる: 最後に応答したもの → 回線の DNS → 公開 DNS。
+         * 回線の DNS は、回線ごとに 1 台目を先に並べてから 2 台目を並べる (転送は先頭の数台だけに送るので、
+         * 2 つの回線が同時にあるとき、片方の回線の DNS だけで埋まって、使っている回線の DNS を試さないことがないように)。
+         */
+        internal fun order(perNetwork: List<List<InetAddress>>, lastWorking: InetAddress?): List<InetAddress> {
+            val depth = perNetwork.maxOfOrNull { it.size } ?: 0
+            val interleaved = (0 until depth).flatMap { i -> perNetwork.mapNotNull { it.getOrNull(i) } }
+            val all = (interleaved + PUBLIC).distinct()
+            val preferred = lastWorking ?: return all
+            // 回線が変わって今の候補に無いサーバーは使わない
+            return if (preferred in all) listOf(preferred) + (all - preferred) else all
+        }
     }
 
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
@@ -97,12 +111,7 @@ class UpstreamDns(context: Context, private val onChange: () -> Unit = {}) {
     private var lastWorking: InetAddress? = null
 
     /** 試す順に並べた転送先。 */
-    fun servers(): List<InetAddress> {
-        val all = (networkDns.values.flatten() + PUBLIC).distinct()
-        val preferred = lastWorking ?: return all
-        // 回線が変わって今の候補に無いサーバーは使わない
-        return if (preferred in all) listOf(preferred) + (all - preferred) else all
-    }
+    fun servers(): List<InetAddress> = order(networkDns.values.toList(), lastWorking)
 
     fun markWorking(server: InetAddress) {
         lastWorking = server

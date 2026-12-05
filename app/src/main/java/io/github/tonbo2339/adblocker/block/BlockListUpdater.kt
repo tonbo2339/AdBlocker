@@ -150,9 +150,9 @@ object BlockListUpdater {
 
     /** ダウンロード済みのリストのルール数 (まだ無ければ null)。ファイルを読むのでメインスレッドで呼ばない。 */
     fun ruleCount(context: Context, source: BlockListSource): Int? {
+        // exists() を見てから開くと、その間に消されたとき (取得元をやめた) に例外になるので、開いてみて決める
         val file = File(BlockList.dir(context), "${source.id}.txt")
-        if (!file.exists()) return null
-        return file.bufferedReader().useLines { lines -> lines.count { it.isNotBlank() && !it.startsWith("#") } }
+        return BlockList.readLinesIfPresent(file) { lines -> lines.count { it.isNotBlank() && !it.startsWith("#") } }
     }
 
     class Result(val updated: Int, val unchanged: Int, val failed: List<String>) {

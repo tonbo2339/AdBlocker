@@ -34,7 +34,8 @@ object BlockingControl {
     fun toggle(context: Context): Outcome = if (Prefs.isEnabled(context)) turnOff(context) else turnOn(context)
 
     fun turnOn(context: Context): Outcome {
-        if (Prefs.isEnabled(context)) return Outcome.TURNED_ON
+        // ON のはずでも、プロセスが落ちて動いていなければ開始し直す (MainActivity.resumeIfNeeded と同じ考え)
+        if (Prefs.isEnabled(context) && AdBlockVpnService.state != AdBlockVpnService.State.STOPPED) return Outcome.TURNED_ON
         // VPN の許可がまだなら、許可を求める画面 (アプリ) が要る
         if (VpnService.prepare(context) != null) return Outcome.NEEDS_APP
         return try {

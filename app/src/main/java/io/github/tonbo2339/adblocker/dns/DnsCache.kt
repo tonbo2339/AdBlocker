@@ -36,17 +36,31 @@ class DnsCache(private val maxEntries: Int = 1000, private val now: () -> Long =
         return Dns.reuse(entry.response, query, q, (t - entry.storedAt) / 1000)
     }
 
-    fun put(query: ByteArray, q: Question, response: ByteArray, key: String = Dns.cacheKey(query, q)) {
+    /** clear() のたびに増える (entries のロックの中で読み書きする)。 */
+    private var clears = 0
+
+    /**
+     * 今の世代。転送を始める前に読んで put に渡す。転送している間に clear() されたら (回線が替わった)、
+     * その答えは古い回線で引いたものなので覚えない。
+     */
+    val generation: Int get() = synchronized(entries) { clears }
+
+    fun put(query: ByteArray, q: Question, response: ByteArray, key: String = Dns.cacheKey(query, q), generation: Int = this.generation) {
         // 切り詰められた答えは不完全なので覚えない
         if (Dns.isTruncated(response)) return
         val ttl = Dns.cacheTtl(response).coerceAtMost(MAX_TTL_SECONDS)
         if (ttl <= 0) return
         val t = now()
-        synchronized(entries) { entries[key] = Entry(response, t, t + ttl * 1000) }
+        synchronized(entries) {
+            if (generation == clears) entries[key] = Entry(response, t, t + ttl * 1000)
+        }
     }
 
     fun clear() {
-        synchronized(entries) { entries.clear() }
+        synchronized(entries) {
+            clears++
+            entries.clear()
+        }
     }
 
     val size: Int get() = synchronized(entries) { entries.size }
