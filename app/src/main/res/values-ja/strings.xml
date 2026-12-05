@@ -23,7 +23,7 @@
     <string name="update_waiting_network">ネットワークに接続すると更新します</string>
     <string name="sources_footer">1 日 1 回、自動で最新のリストに更新します。取得元: %1$s</string>
     <string name="row_always_on">常時接続 VPN を設定</string>
-    <string name="always_on_footer">VPN の設定で「常時接続 VPN」をオンにすると、アプリが終了しても自動で再開します。</string>
+    <string name="always_on_footer">端末の VPN 設定で、AdBlocker の「常時接続 VPN」をオンにすると、アプリが終了しても自動で再開します。</string>
     <string name="row_external_control">外部アプリからの操作</string>
     <string name="external_control_footer">Tasker や MacroDroid などのアプリから、このアプリ (パッケージ io.github.tonbo2339.adblocker) へブロードキャストを送って、広告ブロックのオン / オフや一時停止をできるようにします。アクションは io.github.tonbo2339.adblocker.action.START・STOP・PAUSE (追加情報 \"minutes\" で分数を指定。既定は 15)・RESUME です。オンの間は、この端末のどのアプリからも同じ操作ができるため、使わないときはオフにしてください。バックグラウンドからの START は Android に制限されることがあり、そのときは通知でアプリを開くよう知らせます。</string>
     <string name="exclusion_value">%1$d 個</string>
@@ -32,7 +32,7 @@
 
     <string name="search_hint">検索</string>
     <string name="show_system_apps">システムアプリを表示</string>
-    <string name="exclusions_footer">オンにしたアプリは広告ブロックの対象外になり、通常どおり通信します。広告ブロックで動かなくなるアプリに使ってください。</string>
+    <string name="exclusions_footer">下のリストでオンにしたアプリは VPN を通らず、広告ブロック・暗号化 DNS・ログの対象外になり、通常どおり通信します。広告ブロックで動かなくなるアプリに使ってください。変更は、画面を閉じると反映されます。</string>
     <string name="exclusions_applied">例外設定を反映しました</string>
 
     <string name="section_auto_update">自動更新</string>
@@ -40,7 +40,7 @@
     <string name="update_time_any">指定なし</string>
     <string name="update_time_pick">時刻を選ぶ…</string>
     <string name="row_wifi_only">Wi-Fi のときだけ自動更新</string>
-    <string name="wifi_only_footer">ブロックリストとアプリの自動更新は、1 日 1 回、指定した時刻ごろに行います (電池を節約するため、端末が少し遅らせることがあります)。「Wi-Fi のときだけ自動更新」をオンにすると、Wi-Fi など従量制でない回線のときだけ更新し、モバイル通信では更新しません。「今すぐ更新」と「アップデートを確認」は、いつでも使えます。</string>
+    <string name="wifi_only_footer">ブロックリストとアプリの自動更新は、1 日 1 回行います (時刻を指定したときは、その時刻ごろ。電池を節約するため、端末が少し遅らせることがあります)。「Wi-Fi のときだけ自動更新」をオンにすると、Wi-Fi など従量制でない回線のときだけ更新し、モバイル通信では更新しません。ブロックリストの「今すぐ更新」と、下の「アップデートを確認」は、モバイル通信でも使えます。</string>
     <string name="section_app">アプリ</string>
     <string name="row_version">バージョン</string>
     <string name="version_value">v%1$s</string>
@@ -50,7 +50,7 @@
     <string name="update_up_to_date">最新のバージョンです</string>
     <string name="update_installing">v%1$s をインストールしています</string>
     <string name="update_check_failed">アップデートを確認できませんでした</string>
-    <string name="app_update_footer">1 日 1 回、GitHub で新しいバージョンを確認します。「自動でアップデート」をオフにすると、新しいバージョンがあることを通知で知らせるだけになります。</string>
+    <string name="app_update_footer">1 日 1 回、GitHub で新しいバージョンを確認します。「自動でアップデート」をオンにすると、自動でダウンロードしてインストールします (端末によっては確認の画面が表示されます)。オフにすると、新しいバージョンがあることを通知で知らせるだけになります。「アップデートを確認」をタップすると、この設定に関わらず、新しいバージョンがあればインストールします。</string>
     <string name="notif_channel_updates">アップデート</string>
     <string name="notif_update_available">AdBlocker v%1$s が利用できます</string>
     <string name="notif_update_available_text">タップしてインストール</string>
@@ -65,7 +65,7 @@
     <string name="notify_blocklist_update">ブロックリストの更新</string>
     <string name="notify_stopped">広告ブロックの停止</string>
     <string name="notify_running">動作中の表示</string>
-    <string name="notifications_footer">「動作中の表示」をオフにすると、広告ブロックの開始後に常駐通知を消します。広告ブロックは動き続け、ステータスバーには VPN の鍵アイコンが表示されます。</string>
+    <string name="notifications_footer">「広告ブロックの停止」は、別の VPN の起動などで、自分の操作以外で止まったときだけ知らせます。「動作中の表示」をオフにすると、広告ブロックの開始後に常駐通知を消します。広告ブロックは動き続け、ステータスバーには VPN の鍵アイコンが表示されます。</string>
     <string name="notif_channel_stopped">広告ブロックの停止</string>
     <string name="notif_stopped">広告ブロックが停止しました</string>
     <string name="notif_stopped_text">タップして再開してください</string>
@@ -160,15 +160,16 @@
     <string name="title_rules">ブロック・許可するドメイン</string>
     <string name="rules_value">%1$d 件</string>
     <string name="row_query_log">問い合わせのログ</string>
-    <string name="query_log_footer">直近 500 件の問い合わせと、ブロックが多いドメイン・アプリを、メモリ上にだけ保持します。ストレージには保存しません。</string>
+    <string name="query_log_footer">直近 500 件の問い合わせと、統計の「ブロックが多いドメイン」「ブロックが多いアプリ」「リスト別」を記録します。端末のファイルには保存せず、アプリが終了すると消えます。</string>
+    <string name="query_log_footer_off">問い合わせの履歴と、統計の「ブロックが多いドメイン」「ブロックが多いアプリ」「リスト別」を記録しません (日ごとの件数と応答時間は記録します)。</string>
     <string name="rules_block">ブロック</string>
     <string name="rules_allow">許可</string>
     <string name="rule_add">ドメインを追加</string>
     <string name="rule_add_title_block">ブロックするドメイン</string>
     <string name="rule_add_title_allow">許可するドメイン</string>
     <string name="rule_invalid">ドメイン・パターン・IP アドレスとして正しくありません</string>
-    <string name="rules_footer_block">ドメインとそのサブドメインを、ブロックリストになくてもブロックします。ワイルドカード * も使えます (ads.* や *tracker* など)。IP アドレス (203.0.113.0/24 のような範囲も可) を指定すると、そのアドレスにつながるドメインをブロックします。</string>
-    <string name="rules_footer_allow">ドメインとそのサブドメインを常に許可します。ブロックでサイトやアプリが動かないときに使います。ワイルドカード * も使えます。許可はブロックより優先されます。</string>
+    <string name="rules_footer_block">ドメインとそのサブドメインを、ブロックリストになくてもブロックします。ワイルドカード * も使えます (ads.* や *tracker* など)。IP アドレス (203.0.113.0/24 のような範囲も可) を指定すると、そのアドレスにつながるドメインをブロックします。タップすると削除できます。</string>
+    <string name="rules_footer_allow">ドメインとそのサブドメインを常に許可します。ブロックでサイトやアプリが動かないときに使います。ワイルドカード * も使えますが、IP アドレスは指定できません。許可は、手動のブロックやブロックリストより優先されます。タップすると削除できます。</string>
     <string name="rules_empty">まだ追加していません</string>
     <string name="rules_import">ファイルからルールを読み込む</string>
     <string name="rules_export">ルールをファイルに書き出す</string>
@@ -183,9 +184,9 @@
     <string name="rule_removed">削除しました</string>
     <string name="title_blocklists">ブロックリスト</string>
     <string name="section_built_in_lists">組み込みのリスト</string>
-    <string name="built_in_lists_footer">オフにしたリストは、すぐに使われなくなります。HaGeZi Pro は、ほかのリストが見逃す多くの広告に加え、トラッカーや詐欺サイトもブロックします。Pro++ はさらに多くブロックしますが、サイトやアプリが動かなくなることが増えます。動かないものがあれば「ブロック・許可するドメイン」で許可するか、Pro++ をオフにしてください。</string>
+    <string name="built_in_lists_footer">オフにしたリストは、すぐに使われなくなります。オンにしたリストは、自動でダウンロードして使い始めます。HaGeZi Pro は、ほかのリストが見逃す多くの広告に加え、トラッカーや詐欺サイトもブロックします。Pro++ はさらに多くブロックしますが、サイトやアプリが動かなくなることが増えます。動かないものがあれば「ブロック・許可するドメイン」で許可するか、Pro++ をオフにしてください。</string>
     <string name="section_custom_lists">自分で追加したリスト</string>
-    <string name="custom_lists_footer">hosts・ドメイン・*.ドメイン・Adblock (||domain^) 形式のリストを、https の URL または端末内のファイルから追加できます。URL のダウンロードとファイルの再読み込みは、ほかのリストと一緒に 1 日 1 回行います。タップすると削除できます。</string>
+    <string name="custom_lists_footer">hosts・ドメイン・*.ドメイン・Adblock (||domain^) 形式のリストを、https の URL または端末内のファイルから追加できます。追加したリストはすぐにダウンロード・読み込みして使い始め、その後はほかのリストと一緒に 1 日 1 回更新します。タップすると削除できます。</string>
     <string name="list_add">リストの URL を追加</string>
     <string name="list_add_file">リストのファイルを追加</string>
     <string name="list_from_file">この端末のファイル</string>
@@ -207,7 +208,7 @@
     <string name="shortcut_is_off">広告ブロックはオフです</string>
     <string name="row_encrypted_dns">暗号化 DNS</string>
     <string name="encrypted_dns_off">オフ</string>
-    <string name="encrypted_dns_footer">DNS の問い合わせを暗号化し、通信の途中で盗み見られたり書き換えられたりするのを防ぎます (方式は下で選べます)。サーバーにつながらないときは、回線の DNS を使います。オンの間は、社内ネットワークやルーターなど、その回線の中でだけ使える名前を開けないことがあります。</string>
+    <string name="encrypted_dns_footer">DNS の問い合わせを暗号化し、通信の途中で盗み見られたり書き換えられたりするのを防ぎます (方式は下で選べます)。問い合わせ先は、選んだ事業者のサーバーに変わります。オフのときや、サーバーにつながらないときは、回線の DNS を使います。オンの間は、社内ネットワークやルーターなど、その回線の中でだけ使える名前を開けないことがあります。「自分で指定」は、長押しで編集・削除できます。</string>
     <string name="encrypted_dns_custom">自分で指定</string>
     <string name="encrypted_dns_custom_title">暗号化 DNS のサーバーを指定</string>
     <string name="encrypted_dns_custom_server_hint">dns.example/dns-query</string>
@@ -220,10 +221,10 @@
     <string name="section_backup">バックアップ</string>
     <string name="row_export">設定を書き出す</string>
     <string name="row_import">設定を読み込む</string>
-    <string name="backup_footer">ブロック・許可するドメイン、例外アプリ、ブロックしない Wi-Fi、ブロックリスト、各種設定をファイルに保存します。機種変更のときに使えます。統計とログは含まれません。</string>
+    <string name="backup_footer">ブロック・許可するドメイン、例外アプリ、ブロックしない Wi-Fi、ブロックリスト、各種設定をファイルに保存します。機種変更のときに使えます。読み込むと、今の設定はファイルの内容に置き換わります。統計・ログと、端末のファイルから追加したブロックリストは含まれません。</string>
     <string name="export_done">設定を書き出しました</string>
     <string name="export_failed">ファイルを保存できませんでした</string>
-    <string name="query_log_footer_saved">直近 500 件の問い合わせと、ブロックが多いドメイン・アプリをメモリ上に保持し、ログを %1$s分、この端末のファイルにも保存します (端末の外へは送りません)。古いものは自動で削除します。すべてを見るには書き出してください。</string>
+    <string name="query_log_footer_saved">直近 500 件の問い合わせと、統計の「ブロックが多いドメイン」「ブロックが多いアプリ」「リスト別」を記録し、問い合わせのログを %1$s分、この端末のファイルにも保存します (端末の外へは送りません)。古いものは自動で削除します。すべてを見るには、下の「ログを書き出す」を使ってください。</string>
     <string name="log_footer_saved">直近 %1$s 件の問い合わせです。ログはこの端末に %2$s分保存しています。行をタップすると、ブロック・許可を設定できます。</string>
     <string name="row_log_retention">ログを残す期間</string>
     <string name="log_retention_memory">保存しない</string>
@@ -239,7 +240,7 @@
     <string name="log_delete_all">この端末に保存したログをすべて削除します。元に戻せません。</string>
     <string name="log_delete_older">%1$sより前のログを削除します。元に戻せません。</string>
     <string name="row_capture_dns">DNS を自分で指定するアプリもブロック</string>
-    <string name="capture_dns_footer">アプリによっては、端末の設定を使わずに公開 DNS (8.8.8.8 や 1.1.1.1 など) へ直接問い合わせるため、広告ブロックが効きません。オンにすると、その問い合わせもブロックの対象にし、これらのサーバーへの暗号化 DNS (DNS over HTTPS / TLS) は拒否して、端末の DNS を使わせます。オンの間は、これらのアドレスへの ping が届きません。</string>
+    <string name="capture_dns_footer">アプリによっては、端末の設定を使わずに公開 DNS (8.8.8.8 や 1.1.1.1 など) へ直接問い合わせるため、広告ブロックが効きません。オンにすると、その問い合わせもブロックの対象にし、これらのサーバーへの暗号化 DNS (DNS over HTTPS / TLS) は拒否して、端末の DNS を使わせます。オンの間は、これらのアドレスへの ping や直接の接続 (https://1.1.1.1 など) が届かず、端末の DNS に切り替えないアプリはつながらないことがあります。</string>
     <string name="section_top_apps">ブロックが多いアプリ</string>
     <string name="title_dns">DNS</string>
     <string name="section_vpn">VPN</string>
@@ -274,7 +275,7 @@
     <string name="wifi_name_hint">MyHomeWiFi</string>
     <string name="wifi_name_invalid">32 バイト以内の名前を入力してください</string>
     <string name="wifi_remove_title">%1$s でも広告をブロックしますか?</string>
-    <string name="unblocked_wifi_footer">ここにある Wi-Fi につながっている間は、広告をブロックしません (一時停止と同じく、VPN はオンのままです)。すでに広告を遮断している Wi-Fi や、ブロックすると困る Wi-Fi に使ってください。名前をタップすると削除できます。</string>
+    <string name="unblocked_wifi_footer">ここにある Wi-Fi につながっている間は、広告をブロックしません。VPN はオンのままなので、その Wi-Fi から離れると、自動でブロックを再開します。すでに広告を遮断している Wi-Fi や、ブロックすると困る Wi-Fi に使ってください。名前をタップすると削除できます。</string>
     <string name="wifi_not_connected">未接続</string>
     <string name="wifi_name_needs_permission">位置情報の許可が必要です</string>
     <string name="wifi_name_location_off">位置情報をオンにしてください</string>
@@ -308,4 +309,5 @@
     <string name="debug_log_size">保存中: %1$s</string>
     <string name="export_debug_log_done">デバッグログを書き出しました</string>
     <string name="row_developer_off">開発者モードをオフにする</string>
+    <string name="developer_off_footer">オフにすると、デバッグログも削除し、設定から「開発者向け」を隠します。もう一度表示するには、「アップデート」でバージョンを 5 回タップしてください。</string>
 </resources>

@@ -74,7 +74,7 @@ class LogSettingsActivity : SettingsPageActivity() {
         // ログがオフなら、期間と書き出しは出さない
         retentionViews.forEach { it.isVisible = on }
         Prefs.LOG_RETENTION_CHOICES.forEachIndexed { i, d -> retentionRows[i].checked = d == days }
-        footer.text = getString(if (on && days > 0) R.string.query_log_footer_saved else R.string.query_log_footer, logPeriodText(days))
+        footer.text = getString(if (!on) R.string.query_log_footer_off else if (days > 0) R.string.query_log_footer_saved else R.string.query_log_footer, logPeriodText(days))
     }
 
     /**

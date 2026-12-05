@@ -23,7 +23,7 @@
     <string name="update_waiting_network">Will update when connected to a network</string>
     <string name="sources_footer">Updated to the latest lists automatically once a day. Sources: %1$s</string>
     <string name="row_always_on">Set Up Always-on VPN</string>
-    <string name="always_on_footer">Turn on \"Always-on VPN\" in the VPN settings so that blocking restarts automatically if the app is stopped.</string>
+    <string name="always_on_footer">In the phone\'s VPN settings, turn on \"Always-on VPN\" for AdBlocker so that blocking restarts automatically if the app is stopped.</string>
     <string name="row_external_control">Control from Other Apps</string>
     <string name="external_control_footer">Lets apps such as Tasker or MacroDroid turn blocking on or off, or pause it, by sending a broadcast to this app (package io.github.tonbo2339.adblocker). Actions: io.github.tonbo2339.adblocker.action.START, STOP, PAUSE (extra \"minutes\", default 15) and RESUME. While this is on, any app on this phone can do the same, so leave it off unless you use it. Android may refuse START from the background; then a notification asks you to open the app.</string>
     <string name="exclusion_value">%1$d</string>
@@ -32,7 +32,7 @@
 
     <string name="search_hint">Search</string>
     <string name="show_system_apps">Show System Apps</string>
-    <string name="exclusions_footer">Apps turned on here bypass ad blocking and connect as usual. Use this for apps that break with ad blocking.</string>
+    <string name="exclusions_footer">Apps turned on in the list below don\'t go through the VPN, so ad blocking, Encrypted DNS and the log don\'t apply to them and they connect as usual. Use this for apps that break with ad blocking. Changes take effect when you close this screen.</string>
     <string name="exclusions_applied">Exclusions applied</string>
 
     <string name="section_auto_update">Automatic Updates</string>
@@ -40,7 +40,7 @@
     <string name="update_time_any">Any Time</string>
     <string name="update_time_pick">Choose a Time…</string>
     <string name="row_wifi_only">Update on Wi-Fi Only</string>
-    <string name="wifi_only_footer">Automatic blocklist and app updates run once a day, around the time you choose (the phone may delay them a little to save battery). When \"Update on Wi-Fi Only\" is on, they run only on Wi-Fi (or other unmetered networks), not on mobile data. \"Update Now\" and \"Check for Update\" always work.</string>
+    <string name="wifi_only_footer">Automatic blocklist and app updates run once a day (around the time you choose, if you set one; the phone may delay them a little to save battery). When \"Update on Wi-Fi Only\" is on, they run only on Wi-Fi (or other unmetered networks), not on mobile data. \"Update Now\" in Blocklists and \"Check for Update\" below work on mobile data too.</string>
     <string name="section_app">App</string>
     <string name="row_version">Version</string>
     <string name="version_value">v%1$s</string>
@@ -50,7 +50,7 @@
     <string name="update_up_to_date">You\'re up to date</string>
     <string name="update_installing">Installing v%1$s</string>
     <string name="update_check_failed">Couldn\'t check for updates</string>
-    <string name="app_update_footer">Checks GitHub for a new version once a day. Turn off \"Update Automatically\" to only get a notification.</string>
+    <string name="app_update_footer">Checks GitHub for a new version once a day. With \"Update Automatically\" on, a new version is downloaded and installed automatically (some phones show a confirmation screen). Turn it off to only get a notification. \"Check for Update\" installs a new version if there is one, whatever this setting is.</string>
     <string name="notif_channel_updates">Updates</string>
     <string name="notif_update_available">AdBlocker v%1$s is available</string>
     <string name="notif_update_available_text">Tap to install</string>
@@ -65,7 +65,7 @@
     <string name="notify_blocklist_update">Blocklist Updates</string>
     <string name="notify_stopped">Blocking Stopped</string>
     <string name="notify_running">Running Indicator</string>
-    <string name="notifications_footer">When \"Running Indicator\" is off, the ongoing notification is removed after ad blocking starts. Blocking keeps running, and the VPN key icon stays in the status bar.</string>
+    <string name="notifications_footer">\"Blocking Stopped\" only tells you when blocking stops without you turning it off, such as when another VPN starts. When \"Running Indicator\" is off, the ongoing notification is removed after ad blocking starts. Blocking keeps running, and the VPN key icon stays in the status bar.</string>
     <string name="notif_channel_stopped">Blocking Stopped</string>
     <string name="notif_stopped">Ad blocking has stopped</string>
     <string name="notif_stopped_text">Tap to turn it back on</string>
@@ -162,7 +162,8 @@
     <string name="title_rules">Block &amp; Allow Domains</string>
     <string name="rules_value">%1$d</string>
     <string name="row_query_log">Query Log</string>
-    <string name="query_log_footer">Keeps the last 500 lookups and the most-blocked domains and apps in memory only. Nothing is written to storage.</string>
+    <string name="query_log_footer">Records the last 500 lookups and the \"Top Blocked Domains\", \"Top Blocked Apps\" and \"By Blocklist\" statistics. Nothing is saved to a file, and it\'s cleared when the app stops.</string>
+    <string name="query_log_footer_off">Lookups and the \"Top Blocked Domains\", \"Top Blocked Apps\" and \"By Blocklist\" statistics are not recorded (daily counts and response times still are).</string>
     <string name="rules_block">Block</string>
     <string name="rules_allow">Allow</string>
     <string name="rule_add">Add Domain</string>
@@ -170,8 +171,8 @@
     <string name="rule_add_title_allow">Domain to Allow</string>
     <string name="rule_hint" translatable="false">example.com / ads.* / 203.0.113.7</string>
     <string name="rule_invalid">That isn\'t a valid domain, pattern or IP address</string>
-    <string name="rules_footer_block">Blocks the domain and all of its subdomains, even if it isn\'t on a blocklist. You can use * as a wildcard (such as ads.* or *tracker*). An IP address (or a range such as 203.0.113.0/24) blocks any name that resolves to it.</string>
-    <string name="rules_footer_allow">Always allows the domain and all of its subdomains. Use this when blocking breaks a site or an app. You can use * as a wildcard. Allow rules win over block rules.</string>
+    <string name="rules_footer_block">Blocks the domain and all of its subdomains, even if it isn\'t on a blocklist. You can use * as a wildcard (such as ads.* or *tracker*). An IP address (or a range such as 203.0.113.0/24) blocks any name that resolves to it. Tap a rule to delete it.</string>
+    <string name="rules_footer_allow">Always allows the domain and all of its subdomains. Use this when blocking breaks a site or an app. You can use * as a wildcard, but not IP addresses. Allow rules win over your block rules and the blocklists. Tap a rule to delete it.</string>
     <string name="rules_empty">Nothing added yet</string>
     <string name="rules_import">Import Rules from File</string>
     <string name="rules_export">Export Rules to File</string>
@@ -186,9 +187,9 @@
     <string name="rule_removed">Removed</string>
     <string name="title_blocklists">Blocklists</string>
     <string name="section_built_in_lists">Built-in Lists</string>
-    <string name="built_in_lists_footer">Turning a list off stops using it right away. HaGeZi Pro also blocks many ads the other lists miss, plus trackers and scams. Pro++ blocks even more but is more likely to break a site or app; if something stops working, allow it in \"Block &amp; Allow Domains\" or turn Pro++ off.</string>
+    <string name="built_in_lists_footer">Turning a list off stops using it right away. Turning a list on downloads it and starts using it automatically. HaGeZi Pro also blocks many ads the other lists miss, plus trackers and scams. Pro++ blocks even more but is more likely to break a site or app; if something stops working, allow it in \"Block &amp; Allow Domains\" or turn Pro++ off.</string>
     <string name="section_custom_lists">Your Lists</string>
-    <string name="custom_lists_footer">Add a list in hosts, domain, *.domain or Adblock (||domain^) format by its https URL, or choose a file on this phone. URLs are downloaded with the other lists once a day, and files are read again then. Tap a list to remove it.</string>
+    <string name="custom_lists_footer">Add a list in hosts, domain, *.domain or Adblock (||domain^) format by its https URL, or choose a file on this phone. A new list is downloaded or read and used right away, then updated with the other lists once a day. Tap a list to remove it.</string>
     <string name="list_add">Add List URL</string>
     <string name="list_add_file">Add List File</string>
     <string name="list_from_file">File on this phone</string>
@@ -211,7 +212,7 @@
     <string name="shortcut_is_off">Ad blocking is off</string>
     <string name="row_encrypted_dns">Encrypted DNS</string>
     <string name="encrypted_dns_off">Off</string>
-    <string name="encrypted_dns_footer">Encrypts lookups (DNS over TLS or DNS over HTTPS, chosen below) so your network can\'t read or change them. If the server can\'t be reached, your network\'s DNS is used instead. While it\'s on, names that only your network knows (such as company or router names) may not work.</string>
+    <string name="encrypted_dns_footer">Encrypts lookups (DNS over TLS or DNS over HTTPS, chosen below) so your network can\'t read or change them. Lookups then go to the provider you choose. When it\'s off, or if the server can\'t be reached, your network\'s DNS is used. While it\'s on, names that only your network knows (such as company or router names) may not work. Long-press \"Custom Server\" to edit or delete it.</string>
     <string name="encrypted_dns_custom">Custom Server</string>
     <string name="encrypted_dns_custom_title">Custom Encrypted DNS Server</string>
     <string name="encrypted_dns_custom_server_hint">dns.example/dns-query</string>
@@ -224,10 +225,10 @@
     <string name="section_backup">Backup</string>
     <string name="row_export">Export Settings</string>
     <string name="row_import">Import Settings</string>
-    <string name="backup_footer">Saves your blocked and allowed domains, excluded apps, Wi-Fi networks without blocking, blocklists and other settings to a file, for moving to a new phone. Statistics and the log are not included.</string>
+    <string name="backup_footer">Saves your blocked and allowed domains, excluded apps, Wi-Fi networks without blocking, blocklists and other settings to a file, for moving to a new phone. Importing replaces your current settings with the ones in the file. Statistics, the log and blocklists added from files on this phone are not included.</string>
     <string name="export_done">Settings exported</string>
     <string name="export_failed">Couldn\'t save the file</string>
-    <string name="query_log_footer_saved">Keeps the last 500 lookups and the most-blocked domains and apps in memory, and also saves the log to a file on this phone for %1$s (it never leaves the phone). Older entries are deleted automatically. Export the log to see all of it.</string>
+    <string name="query_log_footer_saved">Records the last 500 lookups and the \"Top Blocked Domains\", \"Top Blocked Apps\" and \"By Blocklist\" statistics, and also saves the query log to a file on this phone for %1$s (it never leaves the phone). Older entries are deleted automatically. To see all of it, use \"Export Log\" below.</string>
     <string name="log_footer_saved">The last %1$s lookups. The log is also saved on this phone for %2$s. Tap a row to block or allow it.</string>
     <string name="row_log_retention">Keep Log</string>
     <string name="log_retention_memory">Don\'t Save</string>
@@ -243,7 +244,7 @@
     <string name="log_delete_all">The log saved on this phone will be deleted. This can\'t be undone.</string>
     <string name="log_delete_older">Log entries older than %1$s will be deleted. This can\'t be undone.</string>
     <string name="row_capture_dns">Block Apps\' Own DNS</string>
-    <string name="capture_dns_footer">Some apps send lookups straight to public DNS servers (such as 8.8.8.8 or 1.1.1.1), which gets around ad blocking. When this is on, those lookups are filtered too, and encrypted lookups to these servers (DNS over HTTPS / TLS) are refused so that apps fall back to the phone\'s DNS. While it\'s on, you can\'t ping these addresses.</string>
+    <string name="capture_dns_footer">Some apps send lookups straight to public DNS servers (such as 8.8.8.8 or 1.1.1.1), which gets around ad blocking. When this is on, those lookups are filtered too, and encrypted lookups to these servers (DNS over HTTPS / TLS) are refused so that apps fall back to the phone\'s DNS. While it\'s on, you can\'t ping or connect directly to these addresses (such as https://1.1.1.1), and apps that don\'t fall back may not connect.</string>
     <string name="section_top_apps">Top Blocked Apps</string>
     <string name="title_dns">DNS</string>
     <string name="section_vpn">VPN</string>
@@ -280,7 +281,7 @@
     <string name="wifi_name_hint">MyHomeWiFi</string>
     <string name="wifi_name_invalid">Enter a name of up to 32 bytes</string>
     <string name="wifi_remove_title">Block ads on %1$s again?</string>
-    <string name="unblocked_wifi_footer">While connected to one of these Wi-Fi networks, ads are not blocked (like when paused, the VPN stays on). Use this for a network that already blocks ads, or where blocking causes problems. Tap a name to remove it.</string>
+    <string name="unblocked_wifi_footer">While connected to one of these Wi-Fi networks, ads are not blocked. The VPN stays on, so blocking resumes automatically when you leave that network. Use this for a network that already blocks ads, or where blocking causes problems. Tap a name to remove it.</string>
     <string name="wifi_not_connected">Not connected</string>
     <string name="wifi_name_needs_permission">Needs location access</string>
     <string name="wifi_name_location_off">Turn on location</string>
@@ -315,4 +316,5 @@
     <string name="debug_log_size">Saved: %1$s</string>
     <string name="export_debug_log_done">Debug log exported</string>
     <string name="row_developer_off">Turn Off Developer Mode</string>
+    <string name="developer_off_footer">Turning it off also deletes the debug log and hides \"Developer\" from Settings. To show it again, tap the version 5 times in Updates.</string>
 </resources>

@@ -63,6 +63,7 @@ class DeveloperSettingsActivity : SettingsPageActivity() {
                 finish()
             }
         }
+        footer(R.string.developer_off_footer)
     }
 
     override fun refresh() {
