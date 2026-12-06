@@ -4,13 +4,12 @@ import android.app.Activity
 import android.app.Application
 import android.os.Bundle
 import io.github.tonbo2339.adblocker.block.BlockListUpdater
-import io.github.tonbo2339.adblocker.block.BlockListWorker
 import io.github.tonbo2339.adblocker.block.UserRules
 import io.github.tonbo2339.adblocker.data.Prefs
 import io.github.tonbo2339.adblocker.log.DebugLog
 import io.github.tonbo2339.adblocker.log.QueryLog
 import io.github.tonbo2339.adblocker.log.QueryLogFiles
-import io.github.tonbo2339.adblocker.update.AppUpdateWorker
+import io.github.tonbo2339.adblocker.update.UpdateJobs
 import io.github.tonbo2339.adblocker.vpn.Pause
 import io.github.tonbo2339.adblocker.vpn.WifiNetworks
 import kotlin.concurrent.thread
@@ -39,10 +38,12 @@ class AdBlockerApp : Application() {
         QueryLogFiles.configure(this, retention)
         // ファイルに残したログがあれば、画面のログに戻す (プロセスが作り直されても続きから見られるように)
         if (retention > 0) thread(name = "QueryLogLoad") { QueryLog.prepend(QueryLogFiles.recent(QueryLog.CAPACITY)) }
-        BlockListWorker.schedule(this)
-        AppUpdateWorker.schedule(this)
+        UpdateJobs.scheduleDaily(this)
         // 選んでいるのにまだ無いリスト (アプリの更新で既定オンのリストが増えたときなど) は、毎日の更新を待たずに取りに行く
-        thread(name = "BlockListCheck") { if (BlockListUpdater.hasMissing(this)) BlockListWorker.runNow(this) }
+        thread(name = "BlockListCheck") {
+            UpdateJobs.removeLegacyWork(this)
+            if (BlockListUpdater.hasMissing(this)) UpdateJobs.runNow(this, UpdateJobs.Kind.BLOCKLIST)
+        }
     }
 
     /** 表示中 (onStart〜onStop) の画面の数を数える。メインスレッドからだけ呼ばれる。 */

@@ -7,19 +7,17 @@ import android.os.Bundle
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.core.net.toUri
 import androidx.core.view.isVisible
-import androidx.work.WorkInfo
-import androidx.work.WorkManager
-import androidx.appcompat.app.AlertDialog
 import io.github.tonbo2339.adblocker.R
 import io.github.tonbo2339.adblocker.block.BlockList
 import io.github.tonbo2339.adblocker.block.BlockListSource
 import io.github.tonbo2339.adblocker.block.BlockListUpdater
-import io.github.tonbo2339.adblocker.block.BlockListWorker
 import io.github.tonbo2339.adblocker.data.Prefs
 import io.github.tonbo2339.adblocker.databinding.ItemSourceRowBinding
 import io.github.tonbo2339.adblocker.ui.showInputDialog
+import io.github.tonbo2339.adblocker.update.UpdateJobs
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -46,8 +44,13 @@ class BlocklistsActivity : SettingsPageActivity() {
     /** ダウンロード中か (まだ無いリストを「ダウンロード中」と見せる)。 */
     private var downloading = false
 
-    /** 「今すぐ更新」をタップして結果を待っている間は true。 */
-    private var awaitingUpdate = false
+    /** 「今すぐ更新」をタップしたときの UpdateJobs の seq (結果を待っていなければ null)。これより増えたら結果を表示する。 */
+    private var awaitedSeq: Int? = null
+
+    /** 件数を数え直した時点の seq。更新が終わって増えたら、数え直す。 */
+    private var countedSeq = 0
+
+    private val jobListener: () -> Unit = { onUpdateStatus(UpdateJobs.status(this, UpdateJobs.Kind.BLOCKLIST)) }
 
     /** 取得元ごとのルール数 (ファイルを読んで数える)。 */
     private var counts: Map<String, Int?> = emptyMap()
@@ -66,8 +69,9 @@ class BlocklistsActivity : SettingsPageActivity() {
             domainsRow = info(R.string.row_domains)
             checkedRow = info(R.string.row_last_checked)
             updateRow = action(R.string.row_update_now) {
-                awaitingUpdate = true
-                BlockListWorker.runNow(this@BlocklistsActivity)
+                val context = this@BlocklistsActivity
+                awaitedSeq = UpdateJobs.status(context, UpdateJobs.Kind.BLOCKLIST).seq
+                UpdateJobs.runNow(context, UpdateJobs.Kind.BLOCKLIST)
             }
         }
         sourcesFooter = footer()
@@ -80,13 +84,9 @@ class BlocklistsActivity : SettingsPageActivity() {
         customCard = card {}
         footer(R.string.custom_lists_footer)
 
-        // 今すぐ更新・足したリストのダウンロードが終わったら、件数を数え直す
-        WorkManager.getInstance(this@BlocklistsActivity)
-            .getWorkInfosForUniqueWorkLiveData(BlockListWorker.ONE_TIME)
-            .observe(this@BlocklistsActivity) { infos -> onUpdateWork(infos.firstOrNull()) }
-
         // ブロックしているドメイン数を出すために読み込んでおく (読み込み済みならすぐ終わる)
         val app = applicationContext
+        countedSeq = UpdateJobs.status(app, UpdateJobs.Kind.BLOCKLIST).seq
         thread {
             BlockList.load(app)
             runOnUiThread { if (!isDestroyed) refresh() }
@@ -108,29 +108,44 @@ class BlocklistsActivity : SettingsPageActivity() {
         show()
     }
 
-    /** 「今すぐ更新」の進み具合を表示する。 */
-    private fun onUpdateWork(info: WorkInfo?) {
-        val state = info?.state
-        downloading = state != null && !state.isFinished
+    override fun onStart() {
+        super.onStart()
+        // 今すぐ更新・足したリストのダウンロードの進み具合を見る (閉じている間に終わった分も、ここで反映する)
+        UpdateJobs.addListener(jobListener)
+        jobListener()
+    }
+
+    override fun onStop() {
+        UpdateJobs.removeListener(jobListener)
+        super.onStop()
+    }
+
+    /** 「今すぐ更新」の進み具合を表示する。終わったら件数を数え直し、このタップで始めた更新なら結果を知らせる。 */
+    private fun onUpdateStatus(status: UpdateJobs.Status) {
+        downloading = status.phase != UpdateJobs.Phase.IDLE
         updateRow.busy = downloading
         updateRow.title = getString(
-            when {
-                // 初回の実行待ち = ネットワーク待ち (再試行の待ちは「更新中」と見せる)
-                state == WorkInfo.State.ENQUEUED && info.runAttemptCount == 0 -> R.string.update_waiting_network
-                downloading -> R.string.updating
-                else -> R.string.row_update_now
+            when (status.phase) {
+                UpdateJobs.Phase.WAITING_NETWORK -> R.string.update_waiting_network
+                UpdateJobs.Phase.RUNNING -> R.string.updating
+                UpdateJobs.Phase.IDLE -> R.string.row_update_now
             }
         )
-        if (state == null || !state.isFinished) {
+        if (downloading) {
             show()
             return
         }
-        refresh()
-        loadCounts()
-        // 以前の実行結果も最初に通知されるので、このタップで始めた更新のときだけ知らせる
-        if (!awaitingUpdate) return
-        awaitingUpdate = false
-        Toast.makeText(this, if (state == WorkInfo.State.SUCCEEDED) R.string.update_done else R.string.update_failed, Toast.LENGTH_SHORT).show()
+        if (status.seq != countedSeq) {
+            countedSeq = status.seq
+            refresh()
+            loadCounts()
+        } else {
+            show()
+        }
+        val awaited = awaitedSeq ?: return
+        if (status.seq <= awaited) return
+        awaitedSeq = null
+        Toast.makeText(this, if (status.outcome?.ok == true) R.string.update_done else R.string.update_failed, Toast.LENGTH_SHORT).show()
     }
 
     private fun loadCounts() {
@@ -208,7 +223,7 @@ class BlocklistsActivity : SettingsPageActivity() {
         thread {
             BlockListUpdater.applySelection(app)
             BlockListUpdater.updateFiles(app) // 端末のファイルは通信が要らないので、すぐ読む
-            if (BlockListUpdater.hasMissing(app)) BlockListWorker.runNow(app)
+            if (BlockListUpdater.hasMissing(app)) UpdateJobs.runNow(app, UpdateJobs.Kind.BLOCKLIST)
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 refresh()

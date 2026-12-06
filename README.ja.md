@@ -179,8 +179,9 @@ Android 12 以上では、2 回目以降のアップデートは確認なしで�
 
 | ファイル | 内容 |
 |---|---|
-| `block/BlockListUpdater.kt` / `block/BlockListWorker.kt` / `update/UpdateConstraints.kt` | ブロックリストのダウンロード (URL とファイル)、1 日 1 回の自動更新、その時刻と通信条件 |
-| `update/AppUpdater.kt` / `update/AppUpdateWorker.kt` / `update/InstallResultReceiver.kt` | GitHub Releases からの自動アップデート |
+| `block/BlockListUpdater.kt` | ブロックリストのダウンロード (URL とファイル) |
+| `update/UpdateJobs.kt` / `update/UpdateJobService.kt` / `update/UpdateSchedule.kt` | 1 日 1 回の自動更新 (ブロックリストとアプリ) と「今すぐ」の実行 (JobScheduler)。時刻・通信条件・再試行 |
+| `update/AppUpdater.kt` / `update/InstallResultReceiver.kt` | GitHub Releases からの自動アップデート |
 
 **ログと統計**
 

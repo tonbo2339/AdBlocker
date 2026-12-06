@@ -1,18 +1,16 @@
 package io.github.tonbo2339.adblocker.settings
 
+import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
-import androidx.work.WorkInfo
-import androidx.work.WorkManager
 import androidx.appcompat.app.AlertDialog
-import android.app.TimePickerDialog
 import io.github.tonbo2339.adblocker.BuildConfig
 import io.github.tonbo2339.adblocker.R
-import io.github.tonbo2339.adblocker.block.BlockListWorker
 import io.github.tonbo2339.adblocker.data.Prefs
-import io.github.tonbo2339.adblocker.update.AppUpdateWorker
+import io.github.tonbo2339.adblocker.update.AppUpdater
+import io.github.tonbo2339.adblocker.update.UpdateJobs
 
 /** アップデート: ブロックリストとアプリの自動更新 (時刻・回線) と、アプリのバージョン・更新の確認。 */
 class UpdateSettingsActivity : SettingsPageActivity() {
@@ -32,25 +30,29 @@ class UpdateSettingsActivity : SettingsPageActivity() {
     private lateinit var timeRow: SettingRow
     private lateinit var checkRow: SettingRow
 
-    /** 「アップデートを確認」をタップして結果を待っている間は true (回転などで作り直しても結果を知らせる)。 */
-    private var awaitingAppUpdate = false
+    /**
+     * 「アップデートを確認」をタップしたときの UpdateJobs の seq (結果を待っていなければ -1)。これより増えたら結果を表示する
+     * (回転などで作り直しても結果を知らせるため、保存する)。
+     */
+    private var awaitedSeq = -1
+
+    private val jobListener: () -> Unit = { onAppUpdateStatus(UpdateJobs.status(this, UpdateJobs.Kind.APP_UPDATE)) }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putBoolean(KEY_AWAITING, awaitingAppUpdate)
+        outState.putInt(KEY_AWAITING, awaitedSeq)
     }
 
     override fun SettingsBuilder.build(savedInstanceState: Bundle?) {
         val context = this@UpdateSettingsActivity
-        awaitingAppUpdate = savedInstanceState?.getBoolean(KEY_AWAITING) == true
+        awaitedSeq = savedInstanceState?.getInt(KEY_AWAITING, -1) ?: -1
         header(R.string.section_auto_update)
         card {
             timeRow = link(R.string.row_update_time, R.drawable.ic_g_clock, R.color.sys_indigo) { chooseUpdateTime() }
             toggle(R.string.row_wifi_only, R.drawable.ic_g_wifi, R.color.accent_blue, Prefs.updateOnWifiOnly(context)) {
                 Prefs.setUpdateOnWifiOnly(context, it)
-                // 定期実行の条件を登録し直す (次回の実行予定は保たれる)
-                BlockListWorker.schedule(context)
-                AppUpdateWorker.schedule(context)
+                // 毎日の回の条件を予約し直す (次回の予定は保たれる)
+                UpdateJobs.scheduleDaily(context)
             }
         }
         footer(R.string.wifi_only_footer)
@@ -69,10 +71,6 @@ class UpdateSettingsActivity : SettingsPageActivity() {
             checkRow = action(R.string.row_check_update, R.drawable.ic_g_refresh, R.color.accent_blue) { checkAppUpdate() }
         }
         footer(R.string.app_update_footer)
-
-        WorkManager.getInstance(context)
-            .getWorkInfosForUniqueWorkLiveData(AppUpdateWorker.ONE_TIME)
-            .observe(context) { infos -> onAppUpdateWork(infos.firstOrNull()) }
 
         // 画面の作り直し (回転など) では繰り返さない
         if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_CHECK_UPDATE, false)) checkAppUpdate()
@@ -105,29 +103,38 @@ class UpdateSettingsActivity : SettingsPageActivity() {
         tapToast = Toast.makeText(this, message, Toast.LENGTH_SHORT).also { it.show() }
     }
 
-    private fun checkAppUpdate() {
-        awaitingAppUpdate = true
-        AppUpdateWorker.runNow(this)
+    override fun onStart() {
+        super.onStart()
+        // 閉じている間に終わった確認の結果も、ここで反映する
+        UpdateJobs.addListener(jobListener)
+        jobListener()
     }
 
-    /** 「アップデートを確認」の進み具合と結果を表示する。 */
-    private fun onAppUpdateWork(info: WorkInfo?) {
-        val state = info?.state
-        checkRow.busy = state == WorkInfo.State.ENQUEUED || state == WorkInfo.State.RUNNING
+    override fun onStop() {
+        UpdateJobs.removeListener(jobListener)
+        super.onStop()
+    }
+
+    private fun checkAppUpdate() {
+        awaitedSeq = UpdateJobs.status(this, UpdateJobs.Kind.APP_UPDATE).seq
+        UpdateJobs.runNow(this, UpdateJobs.Kind.APP_UPDATE)
+    }
+
+    /** 「アップデートを確認」の進み具合と、このタップで始めた確認の結果を表示する。 */
+    private fun onAppUpdateStatus(status: UpdateJobs.Status) {
+        checkRow.busy = status.phase != UpdateJobs.Phase.IDLE
         checkRow.title = getString(
-            when {
-                state == WorkInfo.State.ENQUEUED -> R.string.update_waiting_network
-                checkRow.busy -> R.string.checking_update
-                else -> R.string.row_check_update
+            when (status.phase) {
+                UpdateJobs.Phase.WAITING_NETWORK -> R.string.update_waiting_network
+                UpdateJobs.Phase.RUNNING -> R.string.checking_update
+                UpdateJobs.Phase.IDLE -> R.string.row_check_update
             }
         )
-        if (state == null || !state.isFinished || !awaitingAppUpdate) return
-        awaitingAppUpdate = false
-        val data = if (state == WorkInfo.State.SUCCEEDED) info.outputData else null
-        val message = when (data?.getString(AppUpdateWorker.KEY_RESULT)) {
-            AppUpdateWorker.RESULT_UP_TO_DATE -> getString(R.string.update_up_to_date)
-            AppUpdateWorker.RESULT_INSTALLING ->
-                getString(R.string.update_installing, data.getString(AppUpdateWorker.KEY_VERSION))
+        if (status.phase != UpdateJobs.Phase.IDLE || awaitedSeq < 0 || status.seq <= awaitedSeq) return
+        awaitedSeq = -1
+        val message = when (val result = status.outcome?.app) {
+            AppUpdater.Result.UpToDate -> getString(R.string.update_up_to_date)
+            is AppUpdater.Result.Installing -> getString(R.string.update_installing, result.version)
             else -> getString(R.string.update_check_failed)
         }
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
@@ -160,8 +167,7 @@ class UpdateSettingsActivity : SettingsPageActivity() {
     private fun setUpdateTime(minutes: Int?) {
         Prefs.setUpdateTimeMinutes(this, minutes)
         // 次回の予定を新しい時刻で作り直す
-        BlockListWorker.schedule(this, retime = true)
-        AppUpdateWorker.schedule(this, retime = true)
+        UpdateJobs.scheduleDaily(this, retime = true)
         refresh()
     }
 }

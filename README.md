@@ -179,8 +179,9 @@ Source files are in `app/src/main/java/io/github/tonbo2339/adblocker/`, split in
 
 | File | Contents |
 |---|---|
-| `block/BlockListUpdater.kt` / `block/BlockListWorker.kt` / `update/UpdateConstraints.kt` | Downloading blocklists (URLs and files), the daily automatic update, and its time and network conditions |
-| `update/AppUpdater.kt` / `update/AppUpdateWorker.kt` / `update/InstallResultReceiver.kt` | Automatic updates from GitHub Releases |
+| `block/BlockListUpdater.kt` | Downloading blocklists (URLs and files) |
+| `update/UpdateJobs.kt` / `update/UpdateJobService.kt` / `update/UpdateSchedule.kt` | The daily automatic updates (blocklists and the app) and "update now", run with JobScheduler: time, network conditions and retries |
+| `update/AppUpdater.kt` / `update/InstallResultReceiver.kt` | Automatic updates from GitHub Releases |
 
 **Log and statistics**
 

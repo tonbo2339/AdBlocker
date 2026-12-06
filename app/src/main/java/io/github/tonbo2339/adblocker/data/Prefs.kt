@@ -20,6 +20,7 @@ object Prefs {
     private const val KEY_EXCLUDED = "excluded_packages"
     private const val KEY_ENABLED = "enabled"
     private const val KEY_BLOCKLIST_CHECKED_AT = "blocklist_checked_at"
+    private const val KEY_APP_UPDATE_CHECKED_AT = "app_update_checked_at"
     private const val KEY_AUTO_INSTALL = "auto_install_updates"
     private const val KEY_WIFI_ONLY = "update_on_wifi_only"
     private const val KEY_NOTIFICATION_PERMISSION_ASKED = "notification_permission_asked"
@@ -110,7 +111,7 @@ object Prefs {
         prefs(context).edit { putBoolean(KEY_WIFI_ONLY, enabled) }
     }
 
-    /** 自動更新を行う時刻 (0 時からの分)。null なら指定なし (WorkManager に任せる)。 */
+    /** 自動更新を行う時刻 (0 時からの分)。null なら指定なし (前回の 24 時間後。UpdateSchedule)。 */
     fun updateTimeMinutes(context: Context): Int? =
         prefs(context).getInt(KEY_UPDATE_TIME, -1).takeIf { it in 0 until 24 * 60 }
 
@@ -241,6 +242,13 @@ object Prefs {
 
     fun setBlocklistCheckedAt(context: Context, time: Long) {
         state(context).edit { putLong(KEY_BLOCKLIST_CHECKED_AT, time) }
+    }
+
+    /** アプリの更新を最後に確認できた日時 (ミリ秒)。未確認なら 0。自動更新の時刻の指定が無いとき、毎日の確認をこの 24 時間後にする。 */
+    fun appUpdateCheckedAt(context: Context): Long = state(context).getLong(KEY_APP_UPDATE_CHECKED_AT, 0)
+
+    fun setAppUpdateCheckedAt(context: Context, time: Long) {
+        state(context).edit { putLong(KEY_APP_UPDATE_CHECKED_AT, time) }
     }
 
     /** 広告ブロックをしない Wi-Fi の名前 (SSID)。 */

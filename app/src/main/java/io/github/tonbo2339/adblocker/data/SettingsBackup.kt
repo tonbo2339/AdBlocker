@@ -3,13 +3,12 @@ package io.github.tonbo2339.adblocker.data
 import android.content.Context
 import io.github.tonbo2339.adblocker.BuildConfig
 import io.github.tonbo2339.adblocker.block.BlockListUpdater
-import io.github.tonbo2339.adblocker.block.BlockListWorker
 import io.github.tonbo2339.adblocker.block.UserRules
 import io.github.tonbo2339.adblocker.data.Prefs.NotificationKind
 import io.github.tonbo2339.adblocker.dns.CustomDns
 import io.github.tonbo2339.adblocker.dns.EncryptedDns
 import io.github.tonbo2339.adblocker.dns.EncryptedDnsMode
-import io.github.tonbo2339.adblocker.update.AppUpdateWorker
+import io.github.tonbo2339.adblocker.update.UpdateJobs
 import io.github.tonbo2339.adblocker.vpn.AdBlockVpnService
 import io.github.tonbo2339.adblocker.vpn.WifiNetworks
 import java.io.IOException
@@ -120,14 +119,13 @@ object SettingsBackup {
 
         // 反映: 自動更新の条件と時刻、常駐通知、例外アプリと公開 DNS の捕捉 (VPN を作り直す)、ブロックリスト
         val retime = Prefs.updateTimeMinutes(app) != oldUpdateTime
-        BlockListWorker.schedule(app, retime)
-        AppUpdateWorker.schedule(app, retime)
+        UpdateJobs.scheduleDaily(app, retime)
         AdBlockVpnService.refreshNotification(app)
         val rebuild = Prefs.excluded(app) != oldExcluded || Prefs.captureHardcodedDns(app) != oldCapture
         if (rebuild) AdBlockVpnService.rebuildIfActive(app)
         thread {
             BlockListUpdater.applySelection(app)
-            if (BlockListUpdater.hasMissing(app)) BlockListWorker.runNow(app)
+            if (BlockListUpdater.hasMissing(app)) UpdateJobs.runNow(app, UpdateJobs.Kind.BLOCKLIST)
         }
     }
 
