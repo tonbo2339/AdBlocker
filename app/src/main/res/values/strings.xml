@@ -25,7 +25,7 @@
     <string name="row_always_on">Set Up Always-on VPN</string>
     <string name="always_on_footer">In the phone\'s VPN settings, turn on \"Always-on VPN\" for AdBlocker so that blocking restarts automatically if the app is stopped.</string>
     <string name="row_external_control">Control from Other Apps</string>
-    <string name="external_control_footer">Lets apps such as Tasker or MacroDroid turn blocking on or off, or pause it, by sending a broadcast to this app (package io.github.tonbo2339.adblocker). Actions: io.github.tonbo2339.adblocker.action.START, STOP, PAUSE (extra \"minutes\", default 15) and RESUME. While this is on, any app on this phone can do the same, so leave it off unless you use it. Android may refuse START from the background; then a notification asks you to open the app.</string>
+    <string name="external_control_footer">Lets apps such as Tasker or MacroDroid turn blocking on or off, or pause it, by sending a broadcast. While this is on, any app on this phone can do the same, so leave it off unless you use it. Android may refuse turning blocking on from the background; then a notification asks you to open the app. For the package name and actions to send, see \"Control from other apps\" in the README on GitHub.</string>
     <string name="exclusion_value">%1$d</string>
     <string name="vpn_denied">Can\'t start without VPN permission</string>
     <string name="note">Uses a VPN that runs only on this device to block DNS lookups for ad domains. The contents of your traffic are never sent anywhere.\n\nBlocking doesn\'t work while \"Private DNS\" in Settings is set to a hostname.</string>
@@ -176,6 +176,7 @@
     <string name="rules_empty">Nothing added yet</string>
     <string name="rules_import">Import Rules from File</string>
     <string name="rules_export">Export Rules to File</string>
+    <string name="rules_file_footer">Imports or exports your block and allow rules as a text file (one rule per line; start a line with @@ to allow). Imported rules are added to your current rules (they don\'t replace them). Hosts files can be imported too. Up to 5,000 rules can be imported at a time.</string>
     <string name="rules_exported">Rules exported</string>
     <string name="rules_export_failed">Couldn\'t write the file</string>
     <string name="rules_import_failed">Couldn\'t read the file</string>
@@ -187,7 +188,7 @@
     <string name="rule_removed">Removed</string>
     <string name="title_blocklists">Blocklists</string>
     <string name="section_built_in_lists">Built-in Lists</string>
-    <string name="built_in_lists_footer">Turning a list off stops using it right away. Turning a list on downloads it and starts using it automatically. HaGeZi Pro also blocks many ads the other lists miss, plus trackers and scams. Pro++ blocks even more but is more likely to break a site or app; if something stops working, allow it in \"Block &amp; Allow Domains\" or turn Pro++ off.</string>
+    <string name="built_in_lists_footer">Turning a list off stops using it right away. Turning a list on downloads it and starts using it automatically. The three lists that are on by default (all except HaGeZi Pro++) are enough for most people. HaGeZi Pro also blocks many ads the other lists miss, plus trackers and scams. Pro++ blocks even more but is more likely to break a site or app; if something stops working, allow it in \"Block &amp; Allow Domains\" or turn Pro++ off.</string>
     <string name="section_custom_lists">Your Lists</string>
     <string name="custom_lists_footer">Add a list in hosts, domain, *.domain or Adblock (||domain^) format by its https URL, or choose a file on this phone. A new list is downloaded or read and used right away, then updated with the other lists once a day. Tap a list to remove it.</string>
     <string name="list_add">Add List URL</string>

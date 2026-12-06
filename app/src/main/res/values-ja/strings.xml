@@ -25,7 +25,7 @@
     <string name="row_always_on">常時接続 VPN を設定</string>
     <string name="always_on_footer">端末の VPN 設定で、AdBlocker の「常時接続 VPN」をオンにすると、アプリが終了しても自動で再開します。</string>
     <string name="row_external_control">外部アプリからの操作</string>
-    <string name="external_control_footer">Tasker や MacroDroid などのアプリから、このアプリ (パッケージ io.github.tonbo2339.adblocker) へブロードキャストを送って、広告ブロックのオン / オフや一時停止をできるようにします。アクションは io.github.tonbo2339.adblocker.action.START・STOP・PAUSE (追加情報 \"minutes\" で分数を指定。既定は 15)・RESUME です。オンの間は、この端末のどのアプリからも同じ操作ができるため、使わないときはオフにしてください。バックグラウンドからの START は Android に制限されることがあり、そのときは通知でアプリを開くよう知らせます。</string>
+    <string name="external_control_footer">Tasker や MacroDroid などのアプリから、ブロードキャストで広告ブロックのオン / オフや一時停止をできるようにします。オンの間は、この端末のどのアプリからも同じ操作ができるため、使わないときはオフにしてください。バックグラウンドからオンにする操作は Android に制限されることがあり、そのときは通知でアプリを開くよう知らせます。送り先のパッケージ名とアクションは、GitHub の README の「外部アプリからの操作」を見てください。</string>
     <string name="exclusion_value">%1$d 個</string>
     <string name="vpn_denied">VPN の許可がないため開始できません</string>
     <string name="note">端末の中だけで動く VPN を使い、広告ドメインへの DNS 問い合わせを遮断します。通信の中身を外部へ送ることはありません。\n\n設定の「プライベート DNS」が「ホスト名を指定」になっていると、ブロックが効きません。</string>
@@ -173,6 +173,7 @@
     <string name="rules_empty">まだ追加していません</string>
     <string name="rules_import">ファイルからルールを読み込む</string>
     <string name="rules_export">ルールをファイルに書き出す</string>
+    <string name="rules_file_footer">ブロックと許可のルールを、テキストファイルで読み込み・書き出しします (1 行に 1 つ。許可は行頭に @@)。読み込んだルールは、今のルールに追加されます (置き換えではありません)。hosts ファイルも読み込めます。一度に読み込めるのは 5,000 件までです。</string>
     <string name="rules_exported">ルールを書き出しました</string>
     <string name="rules_export_failed">ファイルに書き込めませんでした</string>
     <string name="rules_import_failed">ファイルを読み込めませんでした</string>
@@ -184,7 +185,7 @@
     <string name="rule_removed">削除しました</string>
     <string name="title_blocklists">ブロックリスト</string>
     <string name="section_built_in_lists">組み込みのリスト</string>
-    <string name="built_in_lists_footer">オフにしたリストは、すぐに使われなくなります。オンにしたリストは、自動でダウンロードして使い始めます。HaGeZi Pro は、ほかのリストが見逃す多くの広告に加え、トラッカーや詐欺サイトもブロックします。Pro++ はさらに多くブロックしますが、サイトやアプリが動かなくなることが増えます。動かないものがあれば「ブロック・許可するドメイン」で許可するか、Pro++ をオフにしてください。</string>
+    <string name="built_in_lists_footer">オフにしたリストは、すぐに使われなくなります。オンにしたリストは、自動でダウンロードして使い始めます。基本は、既定でオンの 3 つ (HaGeZi Pro++ 以外) で十分です。HaGeZi Pro は、ほかのリストが見逃す多くの広告に加え、トラッカーや詐欺サイトもブロックします。Pro++ はさらに多くブロックしますが、サイトやアプリが動かなくなることが増えます。動かないものがあれば「ブロック・許可するドメイン」で許可するか、Pro++ をオフにしてください。</string>
     <string name="section_custom_lists">自分で追加したリスト</string>
     <string name="custom_lists_footer">hosts・ドメイン・*.ドメイン・Adblock (||domain^) 形式のリストを、https の URL または端末内のファイルから追加できます。追加したリストはすぐにダウンロード・読み込みして使い始め、その後はほかのリストと一緒に 1 日 1 回更新します。タップすると削除できます。</string>
     <string name="list_add">リストの URL を追加</string>

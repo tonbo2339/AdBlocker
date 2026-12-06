@@ -126,6 +126,12 @@
                 </LinearLayout>
             </io.github.tonbo2339.adblocker.ui.CardLayout>
 
+            <TextView
+                style="@style/SectionFooter"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/rules_file_footer" />
+
             <io.github.tonbo2339.adblocker.ui.CardLayout
                 android:id="@+id/rulesCard"
                 style="@style/Card"

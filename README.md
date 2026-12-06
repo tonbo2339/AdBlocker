@@ -12,7 +12,7 @@ An ad blocker for Android. It uses a VPN that runs only on the device to block D
   <img src="docs/screenshots/en/log.png" width="240" alt="Query log">
 </p>
 
-**Contents:** [Download](#download) · [Features](#features) · [Limitations](#limitations) · [Blocklists](#blocklists) · [Building](#building) · [Project layout](#project-layout) · [License](#license)
+**Contents:** [Download](#download) · [Getting started](#getting-started) · [Features](#features) · [Limitations](#limitations) · [Troubleshooting](#troubleshooting) · [Privacy](#privacy) · [Blocklists](#blocklists) · [Building](#building) · [Project layout](#project-layout) · [License](#license)
 
 ## Download
 
@@ -21,11 +21,17 @@ Once installed, the app checks for new versions and updates itself.
 
 - Requires Android 8.0 or later
 
+### Getting started
+
+1. Open the app (on Android 13 and later, it asks for the notification permission the first time)
+2. Turn on the "Ad Blocking" switch on the Home tab, and allow the VPN connection request that Android shows
+3. When the status shows "Protected", ad blocking is running. Settings open from the button at the top right
+
 ## Features
 
 ### Blocking
 
-- **Ad blocking**: Blocks connections to about 360,000 domains from StevenBlack hosts, AdGuard DNS filter and HaGeZi Pro.
+- **Ad blocking**: Blocks connections to the hundreds of thousands of domains listed in StevenBlack hosts, AdGuard DNS filter and HaGeZi Pro.
 - **CNAME cloaking detection**: Also blocks trackers disguised as a site's own subdomain, when the CNAME target is on the blocklist.
 - **Block Apps' Own DNS** (optional): Also filters lookups sent straight to public DNS servers such as 8.8.8.8 or 1.1.1.1. Encrypted DNS (DNS over HTTPS / TLS) to these servers is refused, so apps fall back to the phone's DNS.
 - **Private DNS warning**: Tells you when "Private DNS" is set to a hostname, which stops blocking from working.
@@ -89,6 +95,21 @@ Android may refuse START from the background. In that case a notification asks y
 - Ads served from the same domain as the content (such as YouTube video ads), connections to hard-coded IP addresses, and apps' own DNS over HTTPS to servers other than the major public DNS can't be blocked.
 - Some sites show their own ads (such as store affiliate banners) when other ads are blocked. These come from the same servers as the site or the store, so blocking them would break the site or the store itself.
 - Some sites hide the whole page when they detect ad blocking ("please allow ads"). The service most often used for this (html-load.com / content-loader.com) is never blocked, so the page stays readable, but some ads may appear.
+
+## Troubleshooting
+
+- **Ads aren't blocked**: If Home shows a "Private DNS" warning, set Private DNS to "Automatic" or "Off" in the phone's settings. If only a certain app or browser gets through, turn on "Block Apps' Own DNS" in "Settings → DNS", or turn off secure DNS in the browser.
+- **A site or app stopped working**: Tap the blocked domain on the Log tab and choose "Allow". To leave a whole app out, choose it in "Settings → Excluded Apps". If HaGeZi Pro++ is on, turning it off may fix it.
+- **Blocking stops on its own**: Using another VPN app turns AdBlocker off. To have blocking restart automatically even if the app is closed, turn on "Always-on VPN" on the phone from "Settings → Set Up Always-on VPN".
+- **Company sites or the router's settings page don't open**: While Encrypted DNS is on, names that only work inside that network may not open. Turn Encrypted DNS off in "Settings → DNS".
+- **Getting a log to look into a problem**: Tap "Version" 5 times in "Settings → Updates" to show "Developer" in Settings, where you can record and export a debug log (domain names and Wi-Fi names are not recorded).
+
+## Privacy
+
+- The VPN runs only on the device and carries only DNS lookups. The contents of your traffic are not read and are not sent anywhere.
+- The app connects to the outside for three things: forwarding allowed DNS lookups (to your network's DNS; to public DNS when that can't answer; to the provider you chose while Encrypted DNS is on), downloading blocklists (from each list's source), and checking for and downloading app updates (GitHub).
+- The log and statistics are never sent off the device. By default the query log is kept only in memory. It is saved to a file on the phone only when you choose 1, 7 or 30 days under "Keep Log".
+- The location permission is used only to read the Wi-Fi name for "Wi-Fi Without Blocking".
 
 ## Blocklists
 
