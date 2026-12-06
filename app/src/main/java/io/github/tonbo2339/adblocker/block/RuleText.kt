@@ -57,7 +57,7 @@ object RuleText {
         if (line.startsWith("@@")) {
             return UserRules.normalize(line.substring(2), allowIp = false)?.let { Line(it, allow = true) }
         }
-        val tokens = line.split(Regex("\\s+"))
+        val tokens = RuleParser.words(line)
         // hosts 形式: 先頭が IP アドレスで、あとにドメインが続く。ドメインだけを取る (IP は転送先の指定で、ブロックするものではない)
         if (tokens.size >= 2 && IpRule.isLiteral(tokens[0])) {
             // localhost などは、ドットが無くてドメインとして読めないので、先に見分ける

@@ -62,6 +62,9 @@ class AdBlockVpnService : VpnService() {
         private const val VPN_DNS6 = "fd00:6164:626c:6f63::2"
 
         private const val FORWARD_THREADS = 8
+
+        /** 転送のスレッドが、問い合わせが無いまま残る時間 (秒)。 */
+        private const val IDLE_THREAD_KEEP_ALIVE_S = 60L
         private const val STATS_FLUSH_INTERVAL_MS = 30_000L
         /** 何回目の保存ごとにデバッグログへ DNS の集計を書くか (30 秒 × 10 = 5 分)。 */
         private const val SUMMARY_EVERY = 10
@@ -331,9 +334,12 @@ class AdBlockVpnService : VpnService() {
         val me = Thread.currentThread()
         // 上限を超えたら古い問い合わせから捨てる (アプリ側は応答が無ければ再送する)
         val executor = ThreadPoolExecutor(
-            FORWARD_THREADS, FORWARD_THREADS, 0L, TimeUnit.MILLISECONDS,
+            FORWARD_THREADS, FORWARD_THREADS, IDLE_THREAD_KEEP_ALIVE_S, TimeUnit.SECONDS,
             ArrayBlockingQueue(MAX_PENDING_QUERIES), ThreadPoolExecutor.DiscardOldestPolicy(),
-        )
+        ).apply {
+            // 問い合わせが無い間 (画面を消している間など) は、転送のスレッドを残さない
+            allowCoreThreadTimeOut(true)
+        }
         var tun: ParcelFileDescriptor? = null
         var stoppedByRequest = false
         try {

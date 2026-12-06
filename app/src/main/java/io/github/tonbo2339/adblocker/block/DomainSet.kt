@@ -35,12 +35,16 @@ class DomainSet private constructor(private val hashes: LongArray) {
             hashes[count++] = hash(domain, 0, domain.length)
         }
 
+        /** 組み立てる。このあと、この Builder は使わない (配列をその場で並べ替えるため)。 */
         fun build(): DomainSet {
-            val sorted = hashes.copyOf(count).apply { sort() }
-            // 重複を除く
+            // コピーせずにその場で並べ替え、重複を詰める (数十万件で数 MB の配列を、余分に 1 つ作らない)
+            hashes.sort(0, count)
             var n = 0
-            for (h in sorted) if (n == 0 || sorted[n - 1] != h) sorted[n++] = h
-            return DomainSet(sorted.copyOf(n))
+            for (i in 0 until count) {
+                val h = hashes[i]
+                if (n == 0 || hashes[n - 1] != h) hashes[n++] = h
+            }
+            return DomainSet(hashes.copyOf(n))
         }
     }
 

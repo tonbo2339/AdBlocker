@@ -143,18 +143,29 @@ internal object BlockListCache {
     private const val MAGIC = 0x41424c43 // "ABLC"
     private const val FORMAT = 1
 
+    /** 読むときに一度に読む大きさ (バイト。8 の倍数)。 */
+    private const val CHUNK = 64 * 1024
+
     fun read(file: File, key: String): Pair<DomainSet, DomainSet>? {
         if (!file.exists()) return null
         return try {
-            val buf = java.nio.ByteBuffer.wrap(file.readBytes())
-            if (buf.int != MAGIC || buf.int != FORMAT) return null
-            val keyBytes = ByteArray(buf.int).also { buf.get(it) }
-            if (String(keyBytes, Charsets.UTF_8) != key) return null
-            val blocked = DomainSet.fromSorted(longs(buf)) ?: return null
-            val allowed = DomainSet.fromSorted(longs(buf)) ?: return null
-            blocked to allowed
+            // ファイル全体を 1 つの byte 配列に読まずに、少しずつ読む (起動のたびに 3MB 余りの配列を余分に作らない)
+            java.io.DataInputStream(file.inputStream().buffered(CHUNK)).use { input ->
+                if (input.readInt() != MAGIC || input.readInt() != FORMAT) return null
+                val keySize = input.readInt()
+                var left = file.length() - 12 - keySize
+                if (keySize < 0 || left < 0) return null
+                val keyBytes = ByteArray(keySize).also { input.readFully(it) }
+                if (String(keyBytes, Charsets.UTF_8) != key) return null
+                val b = longs(input, left)
+                left -= 4 + 8L * b.size
+                val a = longs(input, left)
+                val blocked = DomainSet.fromSorted(b) ?: return null
+                val allowed = DomainSet.fromSorted(a) ?: return null
+                blocked to allowed
+            }
         } catch (e: Exception) {
-            // 途中で切れている (BufferUnderflowException) など
+            // 途中で切れている (EOFException) など
             null
         }
     }
@@ -181,12 +192,19 @@ internal object BlockListCache {
         }
     }
 
-    private fun longs(buf: java.nio.ByteBuffer): LongArray {
-        val n = buf.int
-        if (n < 0 || n.toLong() * 8 > buf.remaining()) throw java.io.IOException("bad length")
+    /** 件数 (Int) と、その数の Long を読む。left はファイルの残りのバイト数 (件数が壊れていて、巨大な配列を作らないため)。 */
+    private fun longs(input: java.io.DataInputStream, left: Long): LongArray {
+        val n = input.readInt()
+        if (n < 0 || 4 + 8L * n > left) throw java.io.IOException("bad length")
         val out = LongArray(n)
-        buf.asLongBuffer().get(out)
-        buf.position(buf.position() + 8 * n)
+        val chunk = ByteArray(CHUNK)
+        var done = 0
+        while (done < n) {
+            val count = minOf(n - done, CHUNK / 8)
+            input.readFully(chunk, 0, count * 8)
+            java.nio.ByteBuffer.wrap(chunk, 0, count * 8).asLongBuffer().get(out, done, count)
+            done += count
+        }
         return out
     }
 }

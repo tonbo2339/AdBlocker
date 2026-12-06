@@ -33,6 +33,21 @@ class BlockListCacheTest {
     }
 
     @Test
+    fun largeSetsRoundTripAcrossReadChunks() {
+        // 読むときは 64KB (8,192 件) ずつ読むので、その境目をまたぐ件数で確かめる
+        val f = file()
+        val blocked = (0 until 20_001).map { "d$it.example.com" }
+        val allowed = (0 until 8_193).map { "ok$it.example.org" }
+        BlockListCache.write(f, "big", setOf(*blocked.toTypedArray()), setOf(*allowed.toTypedArray()))
+        val (b, a) = BlockListCache.read(f, "big")!!
+        assertEquals(20_001, b.size)
+        assertEquals(8_193, a.size)
+        assertTrue(blocked.all { b.matchesSelfOrParent(it) })
+        assertTrue(allowed.all { a.matchesSelfOrParent(it) })
+        assertFalse(b.matchesSelfOrParent("d20001.example.com"))
+    }
+
+    @Test
     fun emptySetsRoundTrip() {
         val f = file()
         BlockListCache.write(f, "k", DomainSet.EMPTY, DomainSet.EMPTY)

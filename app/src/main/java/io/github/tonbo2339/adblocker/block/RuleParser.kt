@@ -16,7 +16,9 @@ sealed interface Rule {
 object RuleParser {
     private val SINK_ADDRESSES = setOf("0.0.0.0", "127.0.0.1", "::", "::1")
     private val NOT_DOMAINS = setOf("localhost", "localhost.localdomain", "local", "broadcasthost", "0.0.0.0")
-    private val DOMAIN = Regex("^(?=.{1,253}$)([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\\.)+[a-z0-9-]{2,63}$")
+
+    // 正規表現は使わない。リストの数十万行を 1 行ずつ読むので、Android の正規表現 (ICU。照合のたびにネイティブのメモリを取る)
+    // だと、毎日の更新でネイティブのメモリが十数 MB 増えたまま戻らず (VPN のプロセスは終わらないので返されない)、時間もかかった
 
     /** アプリが保存する正規化済みの形式 (1 行 1 ルール)。例外は "@@" を付ける。 */
     fun format(rule: Rule): String = when (rule) {
@@ -48,7 +50,7 @@ object RuleParser {
         // 行末コメント (空白の後の #) を除いて空白で分割。
         // 空白の無い # は、Adblock 形式の要素を隠すルール (example.com##.ad) なので、ドメインとして読まない
         // (読むと、広告を出すサイトそのもの example.com を止めてしまう)
-        val tokens = line.replace(TRAILING_COMMENT, "").trim().split(WHITESPACE)
+        val tokens = words(withoutTrailingComment(line).trim())
         return when {
             tokens.size >= 2 && tokens[0] in SINK_ADDRESSES -> domainOrNull(tokens[1])?.let { Rule.Block(it) }
             // "*.example.com" (ワイルドカード付きのドメインの形式。example.com とそのサブドメインを止めるのと同じ)
@@ -68,10 +70,59 @@ object RuleParser {
 
     private fun domainOrNull(s: String): String? {
         val d = s.lowercase().trimEnd('.')
-        if (d in NOT_DOMAINS || !DOMAIN.matches(d)) return null
+        if (d in NOT_DOMAINS || !isDomain(d)) return null
         return d
     }
 
-    private val WHITESPACE = Regex("\\s+")
-    private val TRAILING_COMMENT = Regex("\\s#.*$")
+    /**
+     * 小文字にしたドメイン名として正しいか (全体で 253 文字まで・ドットで区切った 2 つ以上のラベル)。
+     * 最後のラベル (TLD) 以外は 1〜63 文字の英小文字・数字・"_"・"-" で、先頭と末尾は "-" でない。
+     * TLD は 2〜63 文字の英小文字・数字・"-"。
+     */
+    internal fun isDomain(d: String): Boolean {
+        if (d.isEmpty() || d.length > 253) return false
+        val lastDot = d.lastIndexOf('.')
+        if (lastDot <= 0 || d.length - lastDot - 1 !in 2..63) return false
+        for (i in lastDot + 1 until d.length) {
+            val c = d[i]
+            if (c !in 'a'..'z' && c !in '0'..'9' && c != '-') return false
+        }
+        var start = 0
+        while (start <= lastDot) {
+            val end = d.indexOf('.', start) // lastDot がドットなので、必ず lastDot 以下で見つかる
+            if (end - start !in 1..63 || d[start] == '-' || d[end - 1] == '-') return false
+            for (i in start until end) {
+                val c = d[i]
+                if (c !in 'a'..'z' && c !in '0'..'9' && c != '_' && c != '-') return false
+            }
+            start = end + 1
+        }
+        return true
+    }
+
+    /** 行末のコメント (空白の直後の "#" から後ろ) を除く。 */
+    private fun withoutTrailingComment(line: String): String {
+        for (i in 0 until line.length - 1) if (isSpace(line[i]) && line[i + 1] == '#') return line.substring(0, i)
+        return line
+    }
+
+    /**
+     * 空白で区切った語 (前後の空白は除いておくこと)。呼び出し側は 1 つか 2 つ以上かだけを見るので、3 つ目までしか取らない。
+     * 空白は、正規表現の \s と同じ ASCII の空白だけ (以前は Regex("\\s+") で分けていた)。
+     */
+    internal fun words(s: String): List<String> {
+        val out = ArrayList<String>(3)
+        var i = 0
+        while (i < s.length && out.size < 3) {
+            while (i < s.length && isSpace(s[i])) i++
+            if (i == s.length) break
+            val start = i
+            while (i < s.length && !isSpace(s[i])) i++
+            out += s.substring(start, i)
+        }
+        return out
+    }
+
+    private fun isSpace(c: Char): Boolean =
+        c == ' ' || c == '\t' || c == '\n' || c == '\u000B' || c == '\u000C' || c == '\r'
 }
