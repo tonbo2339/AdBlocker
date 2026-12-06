@@ -97,6 +97,11 @@ object DebugLog {
         }
     }
 
+    /** 今までに頼んだ書き込みと削除が終わってから、書き込み用のスレッドで action を呼ぶ (大きさを表示し直すときなど)。 */
+    fun afterPending(action: () -> Unit) {
+        writer.execute(action)
+    }
+
     /** 新しい順。 */
     private fun files(): List<File> {
         val dir = dir ?: return emptyList()

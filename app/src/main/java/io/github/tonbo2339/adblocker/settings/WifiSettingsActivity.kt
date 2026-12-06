@@ -193,7 +193,14 @@ class WifiSettingsActivity : SettingsPageActivity() {
         // アプリの設定画面で許可を変えて戻ってきたとき
         val permission = WifiNetworks.permission(this)
         if (permission != shownPermission) {
-            if (shownPermission != null) permissionChanged()
+            if (shownPermission != null) {
+                permissionChanged()
+            } else if (permission != Permission.NONE && !WifiNetworks.knowsCurrent()) {
+                // 画面を開いたとき。この画面の外 (端末の設定アプリ) で許可されていると、VPN サービスは許可される前に
+                // 見張りを始めたので、名前を伏せられたまま、Wi-Fi を替えるまで読み直さない。ここで読み直させる
+                // (名前を読めているなら、読み直すと「ブロックしない」が一瞬切り替わるだけなので、しない)
+                AdBlockVpnService.refreshWifi(this)
+            }
             shownPermission = permission
         }
     }

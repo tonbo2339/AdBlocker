@@ -55,6 +55,9 @@ object WifiNetworks {
     /** 今の Wi-Fi では広告をブロックしないか。 */
     fun isUnblocked(): Boolean = current?.let { it in ssids } == true
 
+    /** VPN サービスが今の Wi-Fi の名前を読めているか (Wi-Fi でないとき・名前が伏せられているときは false)。 */
+    fun knowsCurrent(): Boolean = current != null
+
     fun add(context: Context, ssid: String) = replace(context, ssids + ssid)
 
     fun remove(context: Context, ssid: String) = replace(context, ssids - ssid)

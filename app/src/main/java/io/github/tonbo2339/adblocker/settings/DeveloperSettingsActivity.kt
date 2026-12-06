@@ -41,7 +41,9 @@ class DeveloperSettingsActivity : SettingsPageActivity() {
             toggle(R.string.row_debug_log, R.drawable.ic_g_doc, R.color.sys_gray, Prefs.debugLog(context)) {
                 Prefs.setDebugLog(context, it)
                 if (it) DebugLog.i("Developer", "debug log on\n" + diagnostics(context))
-                refresh()
+                // オンにしたときの最初の書き込みも、オフにしたときの削除も、別のスレッドで後から行われる。
+                // すぐに表示し直すと、オンで「0 B」、オフで消す前の大きさが出てしまうので、終わってから表示する
+                DebugLog.afterPending { runOnUiThread { if (!isDestroyed) refresh() } }
             }
         }
         footer(R.string.debug_log_footer)
