@@ -38,6 +38,17 @@ class UpstreamDnsOrderTest {
     }
 
     @Test
+    fun publicDnsThatAnsweredFirstStaysBehindNetworkDns() {
+        // ルーターの答えが遅れて公開 DNS が先に答えても、ルーターを先に試し続ける (ルーターだけで引ける名前のため)
+        val wifi = ips("192.168.1.1")
+        assertEquals(wifi + public, UpstreamDns.order(listOf(wifi), ip("1.1.1.1")))
+        assertEquals(public, UpstreamDns.order(emptyList(), ip("8.8.8.8")))
+        // 回線の DNS に公開 DNS が設定されているなら、それは回線の DNS として前に出してよい
+        val custom = ips("192.168.1.1", "8.8.8.8")
+        assertEquals(ips("8.8.8.8", "192.168.1.1", "1.1.1.1"), UpstreamDns.order(listOf(custom), ip("8.8.8.8")))
+    }
+
+    @Test
     fun duplicatesAndPublicDnsOfTheNetworkAppearOnce() {
         val a = ips("1.1.1.1", "192.168.1.1")
         val b = ips("192.168.1.1")

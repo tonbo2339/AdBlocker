@@ -7,7 +7,8 @@ import io.github.tonbo2339.adblocker.data.Prefs
 
 /**
  * 広告ブロックのオン / オフと一時停止の操作。ランチャーのショートカット (ShortcutActivity) とウィジェット、
- * 外部アプリからの指示 (RemoteControlReceiver) が、同じ動作を使う。画面や通知は出さず、結果だけを返す。
+ * クイック設定のタイル (AdBlockTileService)、外部アプリからの指示 (RemoteControlReceiver) が、同じ動作を使う。
+ * 画面や通知は出さず、結果だけを返す。
  */
 object BlockingControl {
     private const val TAG = "BlockingControl"

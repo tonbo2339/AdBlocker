@@ -189,6 +189,9 @@ class AdBlockVpnService : VpnService() {
         forwarder = DnsForwarder(this, upstream)
         handler = QueryHandler(forwarder, cache, upstream, QueryOwners(this))
         upstream.start() // 回線の DNS が変わった通知で forwarder を使うので、forwarder を作ったあとに始める
+        // 前のサービスの終了と重なって届いた Wi-Fi の通知が、古い名前を残していることがある (Wi-Fi の無い回線だと、
+        // 通知が来ないので、ずっと「ブロックしない Wi-Fi」のままになる)。始める前に消しておく
+        WifiNetworks.setCurrent(this, null)
         ssidMonitor = SsidMonitor(this, logHidden = true) { WifiNetworks.setCurrent(this, it) }.apply { start() }
         mainHandler.postDelayed(statsFlusher, STATS_FLUSH_INTERVAL_MS)
         registerReceiver(packageAdded, IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply { addDataScheme("package") })
@@ -232,6 +235,13 @@ class AdBlockVpnService : VpnService() {
         // ACTION_START、常時接続 VPN でシステムから起動された場合 (action は android.net.VpnService)、
         // START_STICKY での再起動 (intent は null) のいずれか
         startForegroundWithNotification()
+        // プロセスが落ちてから再起動されるまでの間に、利用者がオフにしていた (タイル・ウィジェットで。そのときは stop() が
+        // 何もしない) なら、再起動でオンに戻さない
+        if (intent == null && !Prefs.isEnabled(this)) {
+            DebugLog.i(VPN_TAG, "restarted by system but turned off: stopping")
+            stopVpn()
+            return START_NOT_STICKY
+        }
         Prefs.setEnabled(this, true)
         Notifications.clearStopped(this)
         // 開始の要求は重なることがある (アプリの更新直後は BootReceiver と画面の両方から届く)。

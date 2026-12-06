@@ -107,6 +107,9 @@ class SsidMonitor(context: Context, private val logHidden: Boolean = false, priv
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
     private val wifi = context.applicationContext.getSystemService(WifiManager::class.java)
     private val ssids = ConcurrentHashMap<Network, String>()
+
+    /** 見張っているか。stop() のあとに届いた通知 (登録の解除と行き違ったもの) は無視する。 */
+    @Volatile
     private var registered = false
 
     @Volatile
@@ -137,6 +140,7 @@ class SsidMonitor(context: Context, private val logHidden: Boolean = false, priv
     val ssid: String? get() = ssids.values.firstOrNull()
 
     private fun update(network: Network, raw: String?) {
+        if (!registered) return
         val name = clean(raw)
         val nowHidden = raw != null && name == null
         if (nowHidden != hidden) {
@@ -154,10 +158,12 @@ class SsidMonitor(context: Context, private val logHidden: Boolean = false, priv
     fun start() {
         if (registered) return
         val request = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build()
+        // 登録の直後に別のスレッドで通知が来るので、先に true にしておく (後にすると最初の通知を捨ててしまう)
+        registered = true
         try {
             connectivity.registerNetworkCallback(request, callback)
-            registered = true
         } catch (e: RuntimeException) {
+            registered = false
             DebugLog.w("SsidMonitor", "registerNetworkCallback failed", e)
         }
     }

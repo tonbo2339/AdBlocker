@@ -9,8 +9,10 @@ import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.SocketTimeoutException
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.atomic.AtomicInteger
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SNIHostName
 import javax.net.ssl.SSLSocket
@@ -64,6 +66,20 @@ enum class EncryptedDnsMode(val id: String, val port: Int) {
     }
 }
 
+/** 暗号化 DNS の 1 件の問い合わせの結果。 */
+sealed interface EncryptedReply {
+    class Answer(val response: ByteArray) : EncryptedReply
+
+    /**
+     * つながったが、時間内に答えが無かった (相手の DNS が、その名前を引くのに時間がかかっている)。
+     * 相手は動いているので、この方式を止めず、もう一方の方式も試さない (その 1 件だけ通常の DNS に回す)。
+     */
+    data object NoAnswer : EncryptedReply
+
+    /** つながらない・答えが壊れている。しばらくこの方式を試さない。 */
+    data object Unavailable : EncryptedReply
+}
+
 /**
  * 暗号化 DNS (DNS over TLS / DNS over HTTPS) のクライアント。問い合わせのたびに TLS の握手をしないよう、接続を使い回す。
  * 1 つの接続では 1 度に 1 つの問い合わせだけを送る (並行する問い合わせは別の接続を使う)。
@@ -86,6 +102,12 @@ class EncryptedDnsClient(private val vpn: VpnService, val server: EncryptedDns, 
          */
         const val RETRY_AFTER_FAILURE_MS = 30_000L
         const val RETRY_MAX_MS = 10 * 60_000L
+
+        /**
+         * 答えの無い (NoAnswer) 問い合わせがこれだけ続いたら、つながらないのと同じに扱う
+         * (握手はできるのに答えを返さない相手で、問い合わせのたびにタイムアウトを待たないため)。
+         */
+        const val MAX_NO_ANSWER_IN_A_ROW = 3
     }
 
     private class Connection(val socket: SSLSocket) {
@@ -110,14 +132,18 @@ class EncryptedDnsClient(private val vpn: VpnService, val server: EncryptedDns, 
     @Volatile
     private var preferred = 0
 
-    /** 問い合わせて応答を返す。失敗したら null (呼び出し側は通常の DNS に切り替える)。 */
-    fun query(dns: ByteArray): ByteArray? = retry.attempt { tryQuery(dns) }
+    /** 続けて NoAnswer になった数 (答えが届いたら 0)。 */
+    private val noAnswerInARow = AtomicInteger()
+
+    /** 問い合わせる。Answer 以外なら、呼び出し側は通常の DNS に切り替える。 */
+    fun query(dns: ByteArray): EncryptedReply = retry.attempt { tryQuery(dns) } ?: EncryptedReply.Unavailable
 
     /** null なら失敗 (しばらく通常の DNS にする。問い合わせのたびにタイムアウトを待たない)。 */
-    private fun tryQuery(dns: ByteArray): ByteArray? {
+    private fun tryQuery(dns: ByteArray): EncryptedReply? {
         // 使い回した接続が切れていたら、新しい接続で 1 回だけやり直す
         repeat(2) { attempt ->
-            val conn = (if (attempt == 0) takeIdle() else null) ?: try {
+            val reused = if (attempt == 0) takeIdle() else null
+            val conn = reused ?: try {
                 connect()
             } catch (e: IOException) {
                 DebugLog.w(TAG, "connect to ${server.host} failed; using normal DNS for a while", e)
@@ -126,7 +152,19 @@ class EncryptedDnsClient(private val vpn: VpnService, val server: EncryptedDns, 
             try {
                 val response = exchange(conn, dns)
                 if (conn.reusable) release(conn) else close(conn)
-                return response
+                noAnswerInARow.set(0)
+                return EncryptedReply.Answer(response)
+            } catch (e: SocketTimeoutException) {
+                close(conn)
+                // つないだばかりの接続で答えが遅いのは、相手がその名前を引くのに時間がかかっているだけ。やり直さず、方式も止めない
+                // (使い回した接続なら、黙って切られていたかもしれないので、新しい接続でやり直す)
+                if (reused == null) {
+                    if (noAnswerInARow.incrementAndGet() < MAX_NO_ANSWER_IN_A_ROW) return EncryptedReply.NoAnswer
+                    DebugLog.w(TAG, "${server.host} keeps not answering; using normal DNS for a while", e)
+                    noAnswerInARow.set(0)
+                    return null
+                }
+                Log.d(TAG, "reused connection to ${server.host} timed out: $e")
             } catch (e: IOException) {
                 Log.d(TAG, "query over ${server.host} failed: $e")
                 close(conn)

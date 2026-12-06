@@ -26,17 +26,19 @@ class UpstreamDns(context: Context, private val onChange: () -> Unit = {}) {
             listOf("1.1.1.1", "8.8.8.8").map { InetAddress.getByName(it) }
 
         /**
-         * 転送先を試す順に並べる: 最後に応答したもの → 回線の DNS → 公開 DNS。
+         * 転送先を試す順に並べる: 最後に応答した回線の DNS → ほかの回線の DNS → 公開 DNS。
          * 回線の DNS は、回線ごとに 1 台目を先に並べてから 2 台目を並べる (転送は先頭の数台だけに送るので、
          * 2 つの回線が同時にあるとき、片方の回線の DNS だけで埋まって、使っている回線の DNS を試さないことがないように)。
+         * 公開 DNS は、最後に応答していても前に出さない。ルーターの答えが一度遅れただけで公開 DNS が先頭になると、
+         * それからずっと、ルーターや社内だけで引ける名前が「無い」と答えられてしまう。
          */
         internal fun order(perNetwork: List<List<InetAddress>>, lastWorking: InetAddress?): List<InetAddress> {
             val depth = perNetwork.maxOfOrNull { it.size } ?: 0
-            val interleaved = (0 until depth).flatMap { i -> perNetwork.mapNotNull { it.getOrNull(i) } }
+            val interleaved = (0 until depth).flatMap { i -> perNetwork.mapNotNull { it.getOrNull(i) } }.distinct()
             val all = (interleaved + PUBLIC).distinct()
             val preferred = lastWorking ?: return all
-            // 回線が変わって今の候補に無いサーバーは使わない
-            return if (preferred in all) listOf(preferred) + (all - preferred) else all
+            // 回線が変わって今の候補に無いサーバーと、公開 DNS (回線の DNS でないもの) は前に出さない
+            return if (preferred in interleaved) listOf(preferred) + (all - preferred) else all
         }
     }
 
@@ -106,7 +108,7 @@ class UpstreamDns(context: Context, private val onChange: () -> Unit = {}) {
         lastWorking = null
     }
 
-    /** 最後に応答した転送先。応答しないサーバーのタイムアウトを毎回待たないよう、次からはこれを先に試す。 */
+    /** 最後に応答した転送先。応答しないサーバーのタイムアウトを毎回待たないよう、次からはこれを先に試す (回線の DNS のときだけ。order を参照)。 */
     @Volatile
     private var lastWorking: InetAddress? = null
 

@@ -41,11 +41,25 @@ object Dns {
             // クエリの名前に圧縮ポインタは来ない
             if (len and 0xC0 != 0 || i + 1 + len > msg.size) return null
             if (sb.isNotEmpty()) sb.append('.')
-            for (k in 1..len) sb.append((msg[i + k].toInt() and 0xFF).toChar())
+            appendLabel(sb, msg, i + 1, len)
             i += 1 + len
         }
         if (i + 4 > msg.size) return null // QTYPE + QCLASS
-        return Question(sb.toString().lowercase(), u16(msg, i), i + 4)
+        return Question(sb.toString(), u16(msg, i), i + 4)
+    }
+
+    /**
+     * ラベル 1 つを名前の文字列に足す。大文字は ASCII の A〜Z だけを小文字にする (DNS が大文字小文字を区別しないのはそこだけ。RFC 4343)。
+     * ラベルの中の "." と "\" は前に "\" を付ける。付けないと、1 つのラベル "a.b" が 2 つのラベル a.b と同じ文字列になり、
+     * キャッシュで別の名前の答えを返してしまう (アプリが細工した問い合わせで、ほかのアプリの名前解決を止められる)。
+     */
+    private fun appendLabel(sb: StringBuilder, msg: ByteArray, start: Int, len: Int) {
+        for (k in start until start + len) {
+            var c = msg[k].toInt() and 0xFF
+            if (c in 'A'.code..'Z'.code) c += 'a'.code - 'A'.code
+            if (c == '.'.code || c == '\\'.code) sb.append('\\')
+            sb.append(c.toChar())
+        }
     }
 
     fun rcode(msg: ByteArray): Int = msg[3].toInt() and 0x0F
@@ -120,7 +134,7 @@ object Dns {
             if (i >= msg.size) return null
             val len = msg[i].toInt() and 0xFF
             when {
-                len == 0 -> return sb.toString().lowercase()
+                len == 0 -> return sb.toString()
                 len and 0xC0 == 0xC0 -> {
                     if (i + 2 > msg.size || ++jumps > 16) return null
                     i = ((len and 0x3F) shl 8) or (msg[i + 1].toInt() and 0xFF)
@@ -129,7 +143,7 @@ object Dns {
                 else -> {
                     if (i + 1 + len > msg.size || sb.length + len > 253) return null
                     if (sb.isNotEmpty()) sb.append('.')
-                    for (k in 1..len) sb.append((msg[i + k].toInt() and 0xFF).toChar())
+                    appendLabel(sb, msg, i + 1, len)
                     i += 1 + len
                 }
             }

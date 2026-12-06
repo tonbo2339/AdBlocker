@@ -145,10 +145,14 @@
             android:name=".vpn.ResumeReceiver"
             android:exported="false" />
 
-        <!-- 外部のアプリ (Tasker など) からの指示。設定の「外部アプリからの操作」がオンのときだけ受け付ける (既定はオフ) -->
+        <!--
+            外部のアプリ (Tasker など) からの指示。設定の「外部アプリからの操作」がオンのときだけ受け付ける (既定はオフ)。
+            Tasker などが送れるよう、権限は付けない (受け付けるかはアプリの設定で決める)
+        -->
         <receiver
             android:name=".vpn.RemoteControlReceiver"
-            android:exported="true">
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
             <intent-filter>
                 <action android:name="io.github.tonbo2339.adblocker.action.START" />
                 <action android:name="io.github.tonbo2339.adblocker.action.STOP" />

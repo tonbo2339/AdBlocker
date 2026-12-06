@@ -155,6 +155,8 @@
     <string name="verdict_paused">一時停止中のため許可</string>
     <string name="verdict_pass">許可</string>
     <string name="log_detail_count">%1$s (×%2$d)</string>
+    <string name="log_detail_app">%1$s・%2$s</string>
+    <string name="list_separator">・</string>
 
     <string name="section_filtering">ブロックの設定</string>
     <string name="title_rules">ブロック・許可するドメイン</string>
@@ -257,8 +259,9 @@
     <string name="stat_cache_rate">キャッシュで答えた割合</string>
     <string name="stat_no_answer">答えがなかった回数</string>
     <string name="response_footer">広告ブロックを最後にオンにして以降の、DNS サーバーへ問い合わせて答えが届くまでの時間です (キャッシュで返した分は含みません)。常に遅いときは、「DNS」で別のサーバーを試してください。</string>
-    <string name="log_detail_cache">%1$s · キャッシュ</string>
-    <string name="log_detail_no_answer">%1$s · 答えなし</string>
+    <string name="log_detail_time">%1$s・%2$d ms</string>
+    <string name="log_detail_cache">%1$s・キャッシュ</string>
+    <string name="log_detail_no_answer">%1$s・答えなし</string>
     <string name="section_by_list">リスト別</string>
     <string name="by_list_footer">今回のブロックのうち、各リストに載っているドメインの数です。該当するものだけを数え、複数のリストに載っていればそれぞれに数えます。</string>
     <string name="verdict_ip">IP アドレス (%1$s) でブロック</string>

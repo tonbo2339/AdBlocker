@@ -161,7 +161,11 @@ class AppListActivity : AppCompatActivity() {
                         super.onInitializeAccessibilityNodeInfo(host, info)
                         info.className = Switch::class.java.name
                         info.isCheckable = true
-                        info.isChecked = b.excludedSwitch.isChecked
+                        info.checked = if (b.excludedSwitch.isChecked) {
+                            AccessibilityNodeInfoCompat.CHECKED_STATE_TRUE
+                        } else {
+                            AccessibilityNodeInfoCompat.CHECKED_STATE_FALSE
+                        }
                     }
                 })
             }

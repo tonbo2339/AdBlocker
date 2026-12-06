@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">AdBlocker</string>
     <string name="title_exclusions">Excluded Apps</string>
 
@@ -156,7 +156,9 @@
     <string name="verdict_paused">Allowed while paused</string>
     <string name="verdict_pass">Allowed</string>
     <string name="log_detail_count">%1$s (×%2$d)</string>
-    <string name="log_detail_app" translatable="false">%1$s · %2$s</string>
+    <string name="log_detail_app">%1$s · %2$s</string>
+    <!-- 1 行に並べる項目の区切り (日本語は「・」) -->
+    <string name="list_separator">" · "</string>
 
     <string name="section_filtering">Filtering</string>
     <string name="title_rules">Block &amp; Allow Domains</string>
@@ -181,7 +183,8 @@
     <string name="rules_export_failed">Couldn\'t write the file</string>
     <string name="rules_import_failed">Couldn\'t read the file</string>
     <string name="rules_imported">Added %1$d to block and %2$d to allow. Lines that couldn\'t be read: %3$d.</string>
-    <string name="rules_import_too_many">Only the first %1$d rules were read. To use a long list, add it under Blocklists.</string>
+    <!-- 数は上限 (RuleText.MAX_RULES = 5000) だけなので、複数形を分けない -->
+    <string name="rules_import_too_many" tools:ignore="PluralsCandidate">Only the first %1$d rules were read. To use a long list, add it under Blocklists.</string>
     <string name="rule_delete_title">Delete %1$s?</string>
     <string name="rule_added_block">Blocking %1$s</string>
     <string name="rule_added_allow">Allowing %1$s</string>
@@ -262,7 +265,7 @@
     <string name="stat_no_answer">No Answer</string>
     <string name="stat_ms" translatable="false">%1$s ms</string>
     <string name="response_footer">Since ad blocking was last turned on. The time from sending a lookup to the DNS server until its answer arrives (answers from the cache are not counted). If it is often slow, try another server under DNS.</string>
-    <string name="log_detail_time" translatable="false">%1$s · %2$d ms</string>
+    <string name="log_detail_time">%1$s · %2$d ms</string>
     <string name="log_detail_cache">%1$s · cache</string>
     <string name="log_detail_no_answer">%1$s · no answer</string>
     <string name="section_by_list">By Blocklist</string>

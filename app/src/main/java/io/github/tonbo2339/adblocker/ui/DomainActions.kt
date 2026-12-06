@@ -13,6 +13,7 @@ import android.text.style.StyleSpan
 import android.view.Gravity
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.content.res.AppCompatResources
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.github.tonbo2339.adblocker.R
 import io.github.tonbo2339.adblocker.block.BlockList
@@ -86,7 +87,7 @@ object DomainActions {
             gravity = Gravity.CENTER_VERTICAL
             minHeight = (48 * density).toInt()
             setPadding((24 * density).toInt(), 0, (24 * density).toInt(), 0)
-            foreground = activity.getDrawable(R.drawable.bg_row_pressed_overlay)
+            foreground = AppCompatResources.getDrawable(activity, R.drawable.bg_row_pressed_overlay)
             setOnClickListener { onClick() }
         }
     }

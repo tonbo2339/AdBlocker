@@ -82,7 +82,9 @@ class DnsSettingsActivity : SettingsPageActivity() {
         val input = DialogDnsServerBinding.inflate(layoutInflater)
         val current = Prefs.customDns(this)
         current?.let {
-            input.serverInput.setText(it.host + it.path.takeIf { p -> p != EncryptedDns.DEFAULT_PATH }.orEmpty())
+            // 道筋が既定 (/dns-query) なら名前だけを出す
+            val server = it.host + it.path.takeIf { p -> p != EncryptedDns.DEFAULT_PATH }.orEmpty()
+            input.serverInput.setText(server)
             input.addressInput.setText(it.addresses.first())
         }
         val builder = MaterialAlertDialogBuilder(this)

@@ -1,8 +1,8 @@
 package io.github.tonbo2339.adblocker.block
 
 import android.content.Context
-import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.core.net.toUri
 import io.github.tonbo2339.adblocker.data.Prefs
 import io.github.tonbo2339.adblocker.log.DebugLog
 import java.io.File
@@ -84,7 +84,7 @@ object BlockListUpdater {
     fun displayName(context: Context, source: BlockListSource): String {
         if (!source.isFile) return source.name
         return try {
-            context.contentResolver.query(Uri.parse(source.url), arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            context.contentResolver.query(source.url.toUri(), arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
                 if (it.moveToFirst()) it.getString(0) else null
             } ?: source.name
         } catch (e: Exception) {
@@ -204,7 +204,7 @@ object BlockListUpdater {
     private fun readFile(context: Context, source: BlockListSource, dir: File): Boolean {
         val target = File(dir, "${source.id}.txt")
         val tmp = File(dir, "${source.id}.tmp")
-        val input = context.contentResolver.openInputStream(Uri.parse(source.url)) ?: throw IOException("cannot open the file")
+        val input = context.contentResolver.openInputStream(source.url.toUri()) ?: throw IOException("cannot open the file")
         val count = input.bufferedReader().useLines { writeRules(it, tmp) }
         if (count < 1) {
             tmp.delete()

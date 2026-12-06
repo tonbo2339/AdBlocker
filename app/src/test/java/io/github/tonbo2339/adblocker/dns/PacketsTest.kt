@@ -129,6 +129,21 @@ class PacketsTest {
     }
 
     @Test
+    fun dotInsideALabelDoesNotLookLikeTwoLabels() {
+        // 1 つのラベル "example.com" (長さ 11) と、2 つのラベル example / com は、同じ名前・同じキャッシュのキーにしない
+        val oneLabel = byteArrayOf(0x12, 0x34, 0x01, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0, 11) +
+            "example.com".toByteArray() + byteArrayOf(0, 0x00, 0x01, 0x00, 0x01)
+        val single = Dns.parseQuestion(oneLabel)!!
+        val normal = Dns.parseQuestion(dnsQuery("example.com"))!!
+        assertEquals("example\\.com", single.name)
+        assertTrue(Dns.cacheKey(oneLabel, single) != Dns.cacheKey(dnsQuery("example.com"), normal))
+        // 大文字小文字をそろえるのは ASCII だけ (Latin-1 の À と à は別の名前)
+        val upper = byteArrayOf(0x12, 0x34, 0x01, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0, 1, 0xC0.toByte(), 0, 0x00, 0x01, 0x00, 0x01)
+        val lower = upper.copyOf().also { it[13] = 0xE0.toByte() }
+        assertTrue(Dns.parseQuestion(upper)!!.name != Dns.parseQuestion(lower)!!.name)
+    }
+
+    @Test
     fun rejectsResponsesAndGarbage() {
         val resp = dnsQuery().also { it[2] = (it[2].toInt() or 0x80).toByte() }
         assertNull(Dns.parseQuestion(resp))

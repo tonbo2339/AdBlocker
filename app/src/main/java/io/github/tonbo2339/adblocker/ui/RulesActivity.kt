@@ -13,14 +13,9 @@ import io.github.tonbo2339.adblocker.block.RuleText
 import io.github.tonbo2339.adblocker.block.UserRules
 import io.github.tonbo2339.adblocker.databinding.ActivityRulesBinding
 import io.github.tonbo2339.adblocker.databinding.ItemValueRowBinding
+import io.github.tonbo2339.adblocker.settings.fileDate
 import java.io.IOException
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import kotlin.concurrent.thread
-
-/** ファイル名に付ける日付 (例: AdBlocker-rules-20261026.txt)。 */
-private fun fileDate(): String = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
 
 /** 手動で追加するブロック / 許可のルール (「ブロック・許可するドメイン」)。 */
 class RulesActivity : AppCompatActivity() {

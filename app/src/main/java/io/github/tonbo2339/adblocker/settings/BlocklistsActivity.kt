@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.net.toUri
 import androidx.core.view.isVisible
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
@@ -152,7 +153,7 @@ class BlocklistsActivity : SettingsPageActivity() {
     private fun show() {
         builtInCard.clear()
         for (source in BlockListUpdater.BUILT_IN) {
-            val row = sourceRow(source.name, listOfNotNull(countText(source), source.license).joinToString(" · "))
+            val row = sourceRow(source.name, listOfNotNull(countText(source), source.license).joinToString(getString(R.string.list_separator)))
             row.toggle.isChecked = Prefs.isSourceEnabled(this, source)
             row.toggle.setOnCheckedChangeListener { _, checked ->
                 Prefs.setSourceEnabled(this, source, checked)
@@ -169,7 +170,7 @@ class BlocklistsActivity : SettingsPageActivity() {
             val name = names[source.id] ?: source.name
             // ファイルの場所 (content://…) は長くて読めないので、「端末のファイル」とだけ出す
             val where = if (source.isFile) getString(R.string.list_from_file) else url
-            val row = sourceRow(name, listOfNotNull(countText(source), where).joinToString(" · "))
+            val row = sourceRow(name, listOfNotNull(countText(source), where).joinToString(getString(R.string.list_separator)))
             row.toggle.isVisible = false
             row.row.setOnClickListener { confirmDelete(url, name) }
             customCard.custom(row.root)
@@ -249,7 +250,7 @@ class BlocklistsActivity : SettingsPageActivity() {
             .setPositiveButton(R.string.action_delete) { _, _ ->
                 if (BlockListUpdater.isFileUrl(url)) {
                     try {
-                        contentResolver.releasePersistableUriPermission(Uri.parse(url), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        contentResolver.releasePersistableUriPermission(url.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     } catch (_: SecurityException) {
                         // 保存していなかった
                     }

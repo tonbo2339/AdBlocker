@@ -1,5 +1,6 @@
 package io.github.tonbo2339.adblocker.surface
 
+import android.annotation.SuppressLint
 import android.app.LocaleManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -39,7 +40,8 @@ class AdBlockWidget : AppWidgetProvider() {
 
         private fun update(context: Context, manager: AppWidgetManager, ids: IntArray) {
             if (ids.isEmpty()) return
-            Pause.load(context)
+            // Pause はプロセスの開始時 (AdBlockerApp) に読み込み済み。ここで読み直すと、期限切れを「知らせた」ことになって、
+            // 常駐通知とタイルの「一時停止中」が戻らなくなる (Pause.notifyIfExpired が何もしなくなる)
             for (id in ids) {
                 val width = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
                 manager.updateAppWidget(id, build(context, width))
@@ -84,7 +86,9 @@ class AdBlockWidget : AppWidgetProvider() {
         /**
          * アプリごとに選んだ言語 (Android 13 以上) で文字を出すための Context。
          * ウィジェットの更新はレシーバーの Context で届くので、そのままではアプリの言語の設定が効かないことがある。
+         * (APK で配り、言語は en / ja だけを入れている (localeFilters) ので、Play の言語の分割は関係ない)
          */
+        @SuppressLint("AppBundleLocaleChanges")
         private fun localized(context: Context): Context {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return context
             val locales = context.getSystemService(LocaleManager::class.java).applicationLocales

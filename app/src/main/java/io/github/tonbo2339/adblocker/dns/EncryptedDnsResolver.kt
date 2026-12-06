@@ -11,11 +11,23 @@ class EncryptedDnsResolver(vpn: VpnService, val server: EncryptedDns, val mode: 
     private val primary = EncryptedDnsClient(vpn, server, mode)
     private val alternate = EncryptedDnsClient(vpn, server, mode.other)
 
-    /** 問い合わせて応答を返す。どちらの方式でも答えが無ければ null (呼び出し側は通常の DNS に切り替える)。 */
-    fun query(dns: ByteArray): ByteArray? = primary.query(dns) ?: alternate.query(dns)
+    /** 問い合わせて応答を返す。答えが無ければ null (呼び出し側は通常の DNS に切り替える)。 */
+    fun query(dns: ByteArray): ByteArray? = choose(primary.query(dns)) { alternate.query(dns) }
 
     fun close() {
         primary.close()
         alternate.close()
+    }
+
+    internal companion object {
+        /**
+         * 選んだ方式の結果から答えを決める。つながらなかったときだけ、もう一方の方式を試す
+         * (つながったのに答えが遅いだけなら、もう一方でも同じだけ待つことになるので試さない)。
+         */
+        fun choose(primary: EncryptedReply, alternate: () -> EncryptedReply): ByteArray? = when (primary) {
+            is EncryptedReply.Answer -> primary.response
+            EncryptedReply.NoAnswer -> null
+            EncryptedReply.Unavailable -> (alternate() as? EncryptedReply.Answer)?.response
+        }
     }
 }

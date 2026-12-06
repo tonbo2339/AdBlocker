@@ -4,7 +4,6 @@ import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.VpnService
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
@@ -12,7 +11,7 @@ import android.util.Log
 import io.github.tonbo2339.adblocker.R
 import io.github.tonbo2339.adblocker.data.Prefs
 import io.github.tonbo2339.adblocker.ui.MainActivity
-import io.github.tonbo2339.adblocker.vpn.AdBlockVpnService
+import io.github.tonbo2339.adblocker.vpn.BlockingControl
 import io.github.tonbo2339.adblocker.vpn.Pause
 import io.github.tonbo2339.adblocker.vpn.WifiNetworks
 
@@ -38,26 +37,12 @@ class AdBlockTileService : TileService() {
     }
 
     override fun onClick() {
-        if (Prefs.isEnabled(this) && Pause.isPaused()) {
-            // 一時停止中のタップは再開
-            Pause.resume(this)
-        } else if (Prefs.isEnabled(this)) {
-            AdBlockVpnService.stop(this)
-            Prefs.setEnabled(this, false)
-        } else if (VpnService.prepare(this) != null) {
-            // VPN の許可ダイアログはアクティビティからしか出せないのでアプリを開く
+        // 一時停止中のタップは再開、それ以外はオン / オフ (操作そのものはショートカット・ウィジェットと共通)
+        val outcome = if (Prefs.isEnabled(this) && Pause.isPaused()) BlockingControl.resume(this) else BlockingControl.toggle(this)
+        if (outcome == BlockingControl.Outcome.NEEDS_APP) {
+            // VPN の許可ダイアログはアクティビティからしか出せない (バックグラウンドから開始できなかったときも) のでアプリを開く
             openApp()
             return
-        } else {
-            try {
-                AdBlockVpnService.start(this)
-                Prefs.setEnabled(this, true)
-            } catch (e: IllegalStateException) {
-                // バックグラウンドからのフォアグラウンドサービス開始が拒否された場合
-                Log.w(TAG, "start from tile failed", e)
-                openApp()
-                return
-            }
         }
         updateTile()
     }
