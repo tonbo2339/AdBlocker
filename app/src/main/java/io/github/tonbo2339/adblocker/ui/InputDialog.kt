@@ -4,7 +4,7 @@ import android.app.Activity
 import android.content.DialogInterface
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import androidx.appcompat.app.AlertDialog
 import io.github.tonbo2339.adblocker.R
 import io.github.tonbo2339.adblocker.databinding.DialogRuleBinding
 
@@ -22,7 +22,7 @@ fun Activity.showInputDialog(
 ) {
     val input = DialogRuleBinding.inflate(layoutInflater)
     input.domainInput.setHint(hint)
-    val dialog = MaterialAlertDialogBuilder(this)
+    val dialog = AlertDialog.Builder(this)
         .setTitle(title)
         .setView(input.root)
         .setPositiveButton(positive, null)

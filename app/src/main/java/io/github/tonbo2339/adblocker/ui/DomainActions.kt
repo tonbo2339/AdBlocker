@@ -14,7 +14,7 @@ import android.view.Gravity
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.content.res.AppCompatResources
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import androidx.appcompat.app.AlertDialog
 import io.github.tonbo2339.adblocker.R
 import io.github.tonbo2339.adblocker.block.BlockList
 import io.github.tonbo2339.adblocker.block.DomainCheck
@@ -56,7 +56,7 @@ object DomainActions {
         }
 
         val view = DialogDomainBinding.inflate(activity.layoutInflater)
-        val dialog = MaterialAlertDialogBuilder(activity)
+        val dialog = AlertDialog.Builder(activity)
             .setTitle(domain)
             .setView(view.root)
             .setNegativeButton(R.string.action_cancel, null)
@@ -99,7 +99,7 @@ object DomainActions {
             val result = DomainCheck.check(app, domain)
             activity.runOnUiThread {
                 if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
-                MaterialAlertDialogBuilder(activity)
+                AlertDialog.Builder(activity)
                     .setTitle(activity.getString(if (result.blocked) R.string.diag_blocked else R.string.diag_not_blocked, domain))
                     .setMessage(explanation(activity, result))
                     .setPositiveButton(android.R.string.ok, null)

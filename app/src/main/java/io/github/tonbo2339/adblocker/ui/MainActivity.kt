@@ -26,7 +26,7 @@ import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import androidx.appcompat.app.AlertDialog
 import io.github.tonbo2339.adblocker.R
 import io.github.tonbo2339.adblocker.block.BlockList
 import io.github.tonbo2339.adblocker.block.ListBreakdown
@@ -318,7 +318,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun choosePauseDuration() {
-        MaterialAlertDialogBuilder(this)
+        AlertDialog.Builder(this)
             .setTitle(R.string.pause_title)
             .setItems(PAUSE_CHOICES.map { getString(it.first) }.toTypedArray()) { _, which ->
                 Pause.start(this, PAUSE_CHOICES[which].second)
@@ -392,7 +392,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setUpStats() {
         binding.stats.resetRow.setOnClickListener {
-            MaterialAlertDialogBuilder(this)
+            AlertDialog.Builder(this)
                 .setTitle(R.string.stats_reset_title)
                 .setMessage(R.string.stats_reset_message)
                 .setPositiveButton(R.string.action_reset) { _, _ ->

@@ -9,7 +9,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import androidx.appcompat.app.AlertDialog
 import io.github.tonbo2339.adblocker.R
 import io.github.tonbo2339.adblocker.ui.showInputDialog
 import io.github.tonbo2339.adblocker.vpn.AdBlockVpnService
@@ -138,7 +138,7 @@ class WifiSettingsActivity : SettingsPageActivity() {
     }
 
     private fun confirmRemove(ssid: String) {
-        MaterialAlertDialogBuilder(this)
+        AlertDialog.Builder(this)
             .setTitle(getString(R.string.wifi_remove_title, ssid))
             .setPositiveButton(R.string.action_delete) { _, _ ->
                 WifiNetworks.remove(this, ssid)
@@ -165,7 +165,7 @@ class WifiSettingsActivity : SettingsPageActivity() {
     /** 「常に許可」が要る理由を説明してから尋ねる (Android 11 以上は、位置情報の設定画面が開く)。 */
     private fun askAlways() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || WifiNetworks.permission(this) == Permission.ALWAYS) return
-        MaterialAlertDialogBuilder(this)
+        AlertDialog.Builder(this)
             .setTitle(R.string.location_always_title)
             .setMessage(R.string.location_always_message)
             .setPositiveButton(R.string.location_always_open) { _, _ ->

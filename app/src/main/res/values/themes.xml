@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.AdBlocker" parent="Theme.Material3.DayNight.NoActionBar">
+    <!-- Material Components は使わない (APK を小さくするため。2026-12-06)。AppCompat のテーマとダイアログだけ -->
+    <style name="Theme.AdBlocker" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="colorPrimary">@color/accent_blue</item>
         <item name="colorAccent">@color/accent_blue</item>
         <item name="colorControlActivated">@color/accent_green</item>
@@ -9,20 +10,86 @@
         <item name="android:textColorPrimary">@color/label</item>
         <item name="android:textColorSecondary">@color/label_secondary</item>
         <item name="android:textColorHint">@color/label_secondary</item>
-        <!-- ダイアログの背景を Material の薄紫ではなく、カードと同じ色にする -->
-        <item name="colorSurface">@color/bg_card</item>
-        <item name="colorSurfaceContainerHigh">@color/bg_card</item>
-        <item name="colorOnSurface">@color/label</item>
-        <item name="colorOnSurfaceVariant">@color/label_secondary</item>
-        <item name="materialAlertDialogTheme">@style/ThemeOverlay.AdBlocker.Dialog</item>
+        <item name="alertDialogTheme">@style/Theme.AdBlocker.Dialog</item>
     </style>
 
-    <!-- ダイアログ: 背景はカードと同じ色 (Material 3 の色付けを使わない)、ボタンは青 -->
-    <style name="ThemeOverlay.AdBlocker.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
-        <item name="backgroundTint">@color/bg_card</item>
-        <item name="elevationOverlayEnabled">false</item>
-        <item name="colorOnSurfaceVariant">@color/label</item>
+    <!-- ダイアログ: 背景はカードと同じ色で角を大きく丸める、ボタンは青 (大文字にしない) -->
+    <style name="Theme.AdBlocker.Dialog" parent="Theme.AppCompat.DayNight.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_dialog</item>
+        <item name="colorPrimary">@color/accent_blue</item>
+        <item name="colorAccent">@color/accent_blue</item>
         <item name="colorControlActivated">@color/accent_blue</item>
+        <item name="android:textColorPrimary">@color/label</item>
+        <item name="android:textColorSecondary">@color/label_secondary</item>
+        <item name="android:textColorHint">@color/label_secondary</item>
+        <item name="textColorAlertDialogListItem">@color/label</item>
+        <item name="buttonBarButtonStyle">@style/DialogButton</item>
+        <item name="android:windowTitleStyle">@style/DialogTitle</item>
+        <!-- 後ろの画面を暗くする度合い (Material 3 と同じ) -->
+        <item name="android:backgroundDimAmount">0.32</item>
+    </style>
+
+    <style name="DialogTitle" parent="RtlOverlay.DialogWindowTitle.AppCompat">
+        <item name="android:textAppearance">@style/DialogTitleText</item>
+    </style>
+
+    <style name="DialogTitleText" parent="TextAppearance.AppCompat.Title">
+        <item name="android:textSize">24sp</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:fontFamily">sans-serif</item>
+    </style>
+
+    <style name="DialogButton" parent="Widget.AppCompat.Button.ButtonBar.AlertDialog">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/accent_blue</item>
+        <item name="android:textSize">14sp</item>
+        <!-- Material 3 と同じくらい、右端とボタンの間を空ける -->
+        <item name="android:layout_marginEnd">12dp</item>
+    </style>
+
+    <!--
+        時刻の選択 (Android 標準の TimePickerDialog)。AppCompat のテーマが効かないので、ほかのダイアログに見た目を合わせる
+        (背景はカードの色・角丸、選択は青、上の時刻は背景に色を付けない)
+    -->
+    <style name="Base.AdBlocker.TimePicker" parent="android:Theme.Material.Light.Dialog.Alert" />
+
+    <style name="Theme.AdBlocker.TimePicker" parent="Base.AdBlocker.TimePicker">
+        <item name="android:windowBackground">@drawable/bg_dialog</item>
+        <item name="android:colorAccent">@color/accent_blue</item>
+        <item name="android:colorControlActivated">@color/accent_blue</item>
+        <item name="android:textColorPrimary">@color/label</item>
+        <item name="android:textColorSecondary">@color/label_secondary</item>
+        <item name="android:backgroundDimAmount">0.32</item>
+        <item name="android:buttonBarButtonStyle">@style/TimePickerButton</item>
+        <item name="android:timePickerStyle">@style/TimePickerClock</item>
+        <item name="android:windowTitleStyle">@style/TimePickerTitle</item>
+    </style>
+
+    <style name="TimePickerButton" parent="android:Widget.Material.Button.Borderless.Colored">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/accent_blue</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <style name="TimePickerClock" parent="android:Widget.Material.TimePicker">
+        <item name="android:headerBackground">@android:color/transparent</item>
+        <!-- 背景に色を付けないので、上の時刻の文字は本文の色にする (選んでいない側は薄く表示される) -->
+        <item name="android:headerTimeTextAppearance">@style/TimePickerHeaderText</item>
+        <item name="android:headerAmPmTextAppearance">@style/TimePickerHeaderText</item>
+        <item name="android:numbersTextColor">@color/label</item>
+        <item name="android:numbersInnerTextColor">@color/label_secondary</item>
+        <item name="android:numbersBackgroundColor">@color/fill_search</item>
+        <item name="android:numbersSelectorColor">@color/accent_blue</item>
+    </style>
+
+    <style name="TimePickerTitle">
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:textAppearance">@style/DialogTitleText</item>
+    </style>
+
+    <style name="TimePickerHeaderText">
+        <item name="android:textColor">@color/label</item>
     </style>
 
     <!-- 角丸カード (inset grouped) -->

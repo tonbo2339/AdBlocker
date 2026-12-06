@@ -1,7 +1,7 @@
 package io.github.tonbo2339.adblocker.settings
 
 import android.os.Bundle
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import androidx.appcompat.app.AlertDialog
 import io.github.tonbo2339.adblocker.R
 import io.github.tonbo2339.adblocker.data.Prefs
 import io.github.tonbo2339.adblocker.databinding.DialogDnsServerBinding
@@ -87,7 +87,7 @@ class DnsSettingsActivity : SettingsPageActivity() {
             input.serverInput.setText(server)
             input.addressInput.setText(it.addresses.first())
         }
-        val builder = MaterialAlertDialogBuilder(this)
+        val builder = AlertDialog.Builder(this)
             .setTitle(R.string.encrypted_dns_custom_title)
             .setView(input.root)
             .setPositiveButton(R.string.action_save, null)

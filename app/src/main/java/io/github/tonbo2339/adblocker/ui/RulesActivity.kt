@@ -7,7 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import androidx.appcompat.app.AlertDialog
 import io.github.tonbo2339.adblocker.R
 import io.github.tonbo2339.adblocker.block.RuleText
 import io.github.tonbo2339.adblocker.block.UserRules
@@ -148,7 +148,7 @@ class RulesActivity : AppCompatActivity() {
                 }
                 showRules()
                 val message = getString(R.string.rules_imported, added.first, added.second, parsed.skipped)
-                MaterialAlertDialogBuilder(this)
+                AlertDialog.Builder(this)
                     .setMessage(if (parsed.tooMany) message + "\n" + getString(R.string.rules_import_too_many, RuleText.MAX_RULES) else message)
                     .setPositiveButton(android.R.string.ok, null)
                     .show()
@@ -157,7 +157,7 @@ class RulesActivity : AppCompatActivity() {
     }
 
     private fun confirmDelete(domain: String) {
-        MaterialAlertDialogBuilder(this)
+        AlertDialog.Builder(this)
             .setTitle(getString(R.string.rule_delete_title, domain))
             .setPositiveButton(R.string.action_delete) { _, _ ->
                 UserRules.remove(this, kind, domain)

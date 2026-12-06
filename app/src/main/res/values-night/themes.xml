@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 時刻の選択 (Android 標準) の土台。ダークでは暗いテーマにする (values/themes.xml の Theme.AdBlocker.TimePicker) -->
+    <style name="Base.AdBlocker.TimePicker" parent="android:Theme.Material.Dialog.Alert" />
+</resources>

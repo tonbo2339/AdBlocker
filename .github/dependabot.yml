@@ -7,7 +7,7 @@ updates:
       interval: weekly
     groups:
       androidx:
-        patterns: ["androidx.*", "com.google.android.material*"]
+        patterns: ["androidx.*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

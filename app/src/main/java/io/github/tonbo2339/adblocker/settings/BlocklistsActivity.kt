@@ -11,7 +11,7 @@ import androidx.core.net.toUri
 import androidx.core.view.isVisible
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import androidx.appcompat.app.AlertDialog
 import io.github.tonbo2339.adblocker.R
 import io.github.tonbo2339.adblocker.block.BlockList
 import io.github.tonbo2339.adblocker.block.BlockListSource
@@ -245,7 +245,7 @@ class BlocklistsActivity : SettingsPageActivity() {
     }
 
     private fun confirmDelete(url: String, name: String) {
-        MaterialAlertDialogBuilder(this)
+        AlertDialog.Builder(this)
             .setTitle(getString(R.string.list_delete_title, name))
             .setPositiveButton(R.string.action_delete) { _, _ ->
                 if (BlockListUpdater.isFileUrl(url)) {

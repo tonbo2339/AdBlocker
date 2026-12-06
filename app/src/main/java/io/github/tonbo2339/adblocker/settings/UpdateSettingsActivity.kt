@@ -6,9 +6,8 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.timepicker.MaterialTimePicker
-import com.google.android.material.timepicker.TimeFormat
+import androidx.appcompat.app.AlertDialog
+import android.app.TimePickerDialog
 import io.github.tonbo2339.adblocker.BuildConfig
 import io.github.tonbo2339.adblocker.R
 import io.github.tonbo2339.adblocker.block.BlockListWorker
@@ -136,7 +135,7 @@ class UpdateSettingsActivity : SettingsPageActivity() {
 
     /** 自動更新の時刻を選ぶ (指定なし、または時刻)。 */
     private fun chooseUpdateTime() {
-        MaterialAlertDialogBuilder(this)
+        AlertDialog.Builder(this)
             .setTitle(R.string.row_update_time)
             .setItems(arrayOf(getString(R.string.update_time_any), getString(R.string.update_time_pick))) { _, which ->
                 if (which == 0) setUpdateTime(null) else pickUpdateTime()
@@ -147,16 +146,15 @@ class UpdateSettingsActivity : SettingsPageActivity() {
 
     private fun pickUpdateTime() {
         val current = Prefs.updateTimeMinutes(this) ?: (4 * 60)
-        val picker = MaterialTimePicker.Builder()
-            .setTimeFormat(if (android.text.format.DateFormat.is24HourFormat(this)) TimeFormat.CLOCK_24H else TimeFormat.CLOCK_12H)
-            .setHour(current / 60)
-            .setMinute(current % 60)
-            .setTitleText(R.string.row_update_time)
-            // 文字の入力ではなく、時計の文字盤で選ぶ
-            .setInputMode(MaterialTimePicker.INPUT_MODE_CLOCK)
-            .build()
-        picker.addOnPositiveButtonClickListener { setUpdateTime(picker.hour * 60 + picker.minute) }
-        picker.show(supportFragmentManager, "update_time")
+        // Android 標準の時刻の選択 (時計の文字盤)。Material の部品は使わない。見た目は Theme.AdBlocker.TimePicker で合わせる
+        TimePickerDialog(
+            this,
+            R.style.Theme_AdBlocker_TimePicker,
+            { _, hour, minute -> setUpdateTime(hour * 60 + minute) },
+            current / 60,
+            current % 60,
+            android.text.format.DateFormat.is24HourFormat(this),
+        ).apply { setTitle(R.string.row_update_time) }.show()
     }
 
     private fun setUpdateTime(minutes: Int?) {

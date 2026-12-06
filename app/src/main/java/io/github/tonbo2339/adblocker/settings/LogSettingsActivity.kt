@@ -7,7 +7,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import androidx.appcompat.app.AlertDialog
 import io.github.tonbo2339.adblocker.R
 import io.github.tonbo2339.adblocker.data.Prefs
 import io.github.tonbo2339.adblocker.log.QueryLog
@@ -88,7 +88,7 @@ class LogSettingsActivity : SettingsPageActivity() {
             onConfirm()
             return
         }
-        MaterialAlertDialogBuilder(this)
+        AlertDialog.Builder(this)
             .setTitle(R.string.log_delete_title)
             .setMessage(if (days == 0) getString(R.string.log_delete_all) else getString(R.string.log_delete_older, logPeriodText(days)))
             .setPositiveButton(R.string.action_delete) { _, _ -> onConfirm() }
