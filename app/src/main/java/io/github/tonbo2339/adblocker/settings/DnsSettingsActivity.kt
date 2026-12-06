@@ -8,7 +8,7 @@ import io.github.tonbo2339.adblocker.databinding.DialogDnsServerBinding
 import io.github.tonbo2339.adblocker.dns.CustomDns
 import io.github.tonbo2339.adblocker.dns.EncryptedDns
 import io.github.tonbo2339.adblocker.dns.EncryptedDnsMode
-import io.github.tonbo2339.adblocker.vpn.AdBlockVpnService
+import io.github.tonbo2339.adblocker.ipc.Core
 
 /** DNS: 暗号化 DNS の転送先と、DNS を自分で指定するアプリへの対策。 */
 class DnsSettingsActivity : SettingsPageActivity() {
@@ -61,7 +61,7 @@ class DnsSettingsActivity : SettingsPageActivity() {
             toggle(R.string.row_capture_dns, R.drawable.ic_g_shield, R.color.sys_red, Prefs.captureHardcodedDns(this@DnsSettingsActivity)) {
                 Prefs.setCaptureHardcodedDns(this@DnsSettingsActivity, it)
                 // VPN のルートを変えるので、動作中なら作り直す
-                AdBlockVpnService.rebuildIfActive(this@DnsSettingsActivity)
+                Core.vpnRebuild(this@DnsSettingsActivity)
             }
         }
         footer(R.string.capture_dns_footer)

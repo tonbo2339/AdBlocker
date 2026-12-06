@@ -13,6 +13,7 @@ import io.github.tonbo2339.adblocker.block.RuleText
 import io.github.tonbo2339.adblocker.block.UserRules
 import io.github.tonbo2339.adblocker.databinding.ActivityRulesBinding
 import io.github.tonbo2339.adblocker.databinding.ItemValueRowBinding
+import io.github.tonbo2339.adblocker.ipc.Core
 import io.github.tonbo2339.adblocker.settings.fileDate
 import java.io.IOException
 import kotlin.concurrent.thread
@@ -72,7 +73,7 @@ class RulesActivity : AppCompatActivity() {
     }
 
     private fun showRules() {
-        val rules = UserRules.list(kind)
+        val rules = Core.rulesList(this, kind)
         val card = binding.rulesCard
         card.removeAllViews()
         for ((i, domain) in rules.withIndex()) {
@@ -93,7 +94,7 @@ class RulesActivity : AppCompatActivity() {
             error = if (kind == UserRules.Kind.BLOCK) R.string.rule_invalid else R.string.rule_invalid_allow,
             parse = { UserRules.normalize(it, allowIp = kind == UserRules.Kind.BLOCK) },
         ) { domain ->
-            UserRules.add(this, kind, domain)
+            Core.rulesAdd(this, kind, domain)
             showRules()
         }
     }
@@ -111,7 +112,7 @@ class RulesActivity : AppCompatActivity() {
 
     /** ブロックと許可のルールを、テキストのファイルに書き出す。 */
     private fun exportTo(uri: Uri) {
-        val text = RuleText.format(UserRules.list(UserRules.Kind.BLOCK), UserRules.list(UserRules.Kind.ALLOW))
+        val text = RuleText.format(Core.rulesList(this, UserRules.Kind.BLOCK), Core.rulesList(this, UserRules.Kind.ALLOW))
         val ok = try {
             contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) } != null
         } catch (e: IOException) {
@@ -139,7 +140,12 @@ class RulesActivity : AppCompatActivity() {
             } catch (e: IOException) {
                 null
             }
-            val added = parsed?.let { UserRules.merge(app, it.block, it.allow) }
+            val added = try {
+                parsed?.let { Core.rulesMerge(app, it.block, it.allow) }
+            } catch (e: IllegalStateException) {
+                // 本体のプロセスに続けてつながらなかった (ipc/Core)。読み込めなかったときと同じ表示にする
+                null
+            }
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 if (parsed == null || added == null) {
@@ -160,7 +166,7 @@ class RulesActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle(getString(R.string.rule_delete_title, domain))
             .setPositiveButton(R.string.action_delete) { _, _ ->
-                UserRules.remove(this, kind, domain)
+                Core.rulesRemove(this, kind, domain)
                 showRules()
             }
             .setNegativeButton(R.string.action_cancel, null)

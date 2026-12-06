@@ -11,8 +11,8 @@ import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import io.github.tonbo2339.adblocker.R
+import io.github.tonbo2339.adblocker.ipc.Core
 import io.github.tonbo2339.adblocker.ui.showInputDialog
-import io.github.tonbo2339.adblocker.vpn.AdBlockVpnService
 import io.github.tonbo2339.adblocker.vpn.SsidMonitor
 import io.github.tonbo2339.adblocker.vpn.WifiNetworks
 import io.github.tonbo2339.adblocker.vpn.WifiNetworks.Permission
@@ -110,13 +110,14 @@ class WifiSettingsActivity : SettingsPageActivity() {
             }
         )
         val ssid = current
+        val saved = Core.wifiList(this)
         // 読めない・追加済みなら押せなくする (行を隠すと区切り線だけが残る)
-        val canAdd = ssid != null && ssid !in WifiNetworks.list
+        val canAdd = ssid != null && ssid !in saved
         addCurrentRow.binding.row.isEnabled = canAdd
         addCurrentRow.binding.title.alpha = if (canAdd) 1f else 0.4f
 
         listCard.clear()
-        for (name in WifiNetworks.list.sortedWith(String.CASE_INSENSITIVE_ORDER)) {
+        for (name in saved.sortedWith(String.CASE_INSENSITIVE_ORDER)) {
             listCard.choice(name, checked = false) { confirmRemove(name) }
         }
         listCard.action(R.string.wifi_add_by_name) {
@@ -131,7 +132,7 @@ class WifiSettingsActivity : SettingsPageActivity() {
     }
 
     private fun add(ssid: String) {
-        WifiNetworks.add(this, ssid)
+        Core.wifiAdd(this, ssid)
         refresh()
         // 画面を閉じている間も切り替えるには「常に許可」が要る
         if (WifiNetworks.permission(this) != Permission.ALWAYS) requestPermission()
@@ -141,7 +142,7 @@ class WifiSettingsActivity : SettingsPageActivity() {
         AlertDialog.Builder(this)
             .setTitle(getString(R.string.wifi_remove_title, ssid))
             .setPositiveButton(R.string.action_delete) { _, _ ->
-                WifiNetworks.remove(this, ssid)
+                Core.wifiRemove(this, ssid)
                 refresh()
             }
             .setNegativeButton(R.string.action_cancel, null)
@@ -184,7 +185,7 @@ class WifiSettingsActivity : SettingsPageActivity() {
         shownPermission = WifiNetworks.permission(this)
         monitor.stop()
         monitor.start()
-        AdBlockVpnService.refreshWifi(this)
+        Core.vpnRefreshWifi(this)
         refresh()
     }
 
@@ -195,11 +196,11 @@ class WifiSettingsActivity : SettingsPageActivity() {
         if (permission != shownPermission) {
             if (shownPermission != null) {
                 permissionChanged()
-            } else if (permission != Permission.NONE && !WifiNetworks.knowsCurrent()) {
+            } else if (permission != Permission.NONE && !Core.wifiKnowsCurrent(this)) {
                 // 画面を開いたとき。この画面の外 (端末の設定アプリ) で許可されていると、VPN サービスは許可される前に
                 // 見張りを始めたので、名前を伏せられたまま、Wi-Fi を替えるまで読み直さない。ここで読み直させる
                 // (名前を読めているなら、読み直すと「ブロックしない」が一瞬切り替わるだけなので、しない)
-                AdBlockVpnService.refreshWifi(this)
+                Core.vpnRefreshWifi(this)
             }
             shownPermission = permission
         }

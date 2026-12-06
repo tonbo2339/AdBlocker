@@ -2,12 +2,13 @@ package io.github.tonbo2339.adblocker.block
 
 import android.content.Context
 import io.github.tonbo2339.adblocker.log.DebugLog
-import io.github.tonbo2339.adblocker.log.SessionStats
 
 /**
  * 今回ブロックしたドメインが、どのリストに載っているかの内訳 (統計の「リスト別」)。
  * ブロックのたびには調べない。統計を開いたとき、ダウンロードしたリストのファイルを読み直して数える
  * (リストごとの集合を常に持つと、メモリが増えるため)。同じドメインが複数のリストに載っていれば、それぞれに数える。
+ * **画面のプロセスで数える** (ファイルを読むときに増えるメモリが、VPN のプロセスに残らないように。2026-12-06)。
+ * ドメインごとの回数は、本体のプロセスから受け取る (ipc/Core.blockedCounts)。
  */
 object ListBreakdown {
     private const val TAG = "ListBreakdown"
@@ -21,41 +22,49 @@ object ListBreakdown {
     var rows: List<Row> = emptyList()
         private set
 
-    /** rows を作ったときのブロック数の合計 (増えていなければ作り直さない)。 */
-    private var computedTotal = 0
+    /** rows を作ったときの SessionStats.version (変わっていなければ作り直さない)。 */
+    private var computedVersion = -1L
     private var computedAt = 0L
     private var running = false
 
     /** clear() のたびに増える。数えている間に集計が消されたら、その結果は捨てる。 */
     private var epoch = 0
 
-    /** 集計が消された (SessionStats.reset) とき、内訳も消す。 */
+    /** 統計をリセットしたとき、内訳も消す。 */
     @Synchronized
     fun clear() {
         epoch++
         rows = emptyList()
-        computedTotal = 0
+        computedVersion = -1L
         computedAt = 0L
     }
 
-    /** 必要なら別のスレッドで数え直して、終わったら onDone (そのスレッドで呼ぶ)。数え直すときだけ true を返す。 */
+    /**
+     * version (本体の SessionStats.version。統計の画面が 1 秒ごとに受け取る) が変わっていて、前に数えてから間隔が空いていれば、
+     * 別のスレッドで counts (ドメインごとのブロック回数) を受け取って数え直し、終わったら onDone (そのスレッドで呼ぶ)。
+     * 数え直すときだけ true を返す。
+     */
     @Synchronized
-    fun refreshIfStale(context: Context, now: Long = System.currentTimeMillis(), onDone: () -> Unit): Boolean {
-        // 統計の画面は 1 秒ごとに呼ぶので、軽い確認 (実行中・間隔) を先に済ませる
-        if (running || now - computedAt < MIN_INTERVAL_MS) return false
-        val counts = SessionStats.domainCounts()
-        val total = counts.values.sum()
-        if (total == computedTotal) return false
+    fun refreshIfStale(
+        context: Context,
+        version: Long,
+        counts: () -> Map<String, Int>,
+        now: Long = System.currentTimeMillis(),
+        onDone: () -> Unit,
+    ): Boolean {
+        // 統計の画面は 1 秒ごとに呼ぶので、軽い確認 (実行中・変化・間隔) だけで済ませる
+        if (running || version == computedVersion || now - computedAt < MIN_INTERVAL_MS) return false
         running = true
         val startedEpoch = epoch
         val app = context.applicationContext
         Thread({
             try {
-                val result = compute(app, counts)
+                val map = counts()
+                val result = if (map.isEmpty()) emptyList() else compute(app, map)
                 synchronized(this) {
                     if (epoch == startedEpoch) {
                         rows = result
-                        computedTotal = total
+                        computedVersion = version
                         computedAt = System.currentTimeMillis()
                     }
                 }

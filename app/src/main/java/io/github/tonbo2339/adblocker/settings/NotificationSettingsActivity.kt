@@ -4,7 +4,7 @@ import android.os.Bundle
 import io.github.tonbo2339.adblocker.R
 import io.github.tonbo2339.adblocker.data.Prefs
 import io.github.tonbo2339.adblocker.data.Prefs.NotificationKind
-import io.github.tonbo2339.adblocker.vpn.AdBlockVpnService
+import io.github.tonbo2339.adblocker.ipc.Core
 
 /** 通知: 種類ごとのオン / オフ。 */
 class NotificationSettingsActivity : SettingsPageActivity() {
@@ -22,7 +22,7 @@ class NotificationSettingsActivity : SettingsPageActivity() {
             kind(R.string.notify_blocklist_update, R.drawable.ic_g_list, R.color.sys_orange, NotificationKind.BLOCKLIST_UPDATE)
             kind(R.string.notify_stopped, R.drawable.ic_g_bell, R.color.sys_indigo, NotificationKind.STOPPED)
             kind(R.string.notify_running, R.drawable.ic_g_shield, R.color.sys_green, NotificationKind.RUNNING) {
-                AdBlockVpnService.refreshNotification(context)
+                Core.vpnRefreshNotification(context)
             }
         }
         footer(R.string.notifications_footer)

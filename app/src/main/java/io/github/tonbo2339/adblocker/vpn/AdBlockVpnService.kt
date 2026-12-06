@@ -30,7 +30,7 @@ import io.github.tonbo2339.adblocker.log.DebugLog
 import io.github.tonbo2339.adblocker.log.QueryLogFiles
 import io.github.tonbo2339.adblocker.log.SessionStats
 import io.github.tonbo2339.adblocker.surface.Notifications
-import io.github.tonbo2339.adblocker.ui.MainActivity
+import io.github.tonbo2339.adblocker.surface.UiIntents
 import java.io.FileDescriptor
 import java.io.IOException
 import java.util.concurrent.ArrayBlockingQueue
@@ -453,7 +453,7 @@ class AdBlockVpnService : VpnService() {
     private fun mainActivityIntent(): PendingIntent =
         PendingIntent.getActivity(
             this, 0,
-            Intent(this, MainActivity::class.java),
+            UiIntents.main(this),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 }

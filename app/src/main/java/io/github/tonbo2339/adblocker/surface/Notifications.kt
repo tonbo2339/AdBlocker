@@ -10,7 +10,6 @@ import io.github.tonbo2339.adblocker.BuildConfig
 import io.github.tonbo2339.adblocker.R
 import io.github.tonbo2339.adblocker.data.Prefs
 import io.github.tonbo2339.adblocker.data.Prefs.NotificationKind
-import io.github.tonbo2339.adblocker.ui.MainActivity
 import io.github.tonbo2339.adblocker.vpn.Pause
 import io.github.tonbo2339.adblocker.vpn.ResumeReceiver
 import io.github.tonbo2339.adblocker.vpn.WifiNetworks
@@ -39,8 +38,8 @@ object Notifications {
 
     /** 新しいバージョンがある (「自動でアップデート」がオフのとき)。タップでインストールを始める。 */
     fun updateAvailable(context: Context, version: String) {
-        val intent = Intent(context, MainActivity::class.java)
-            .setAction(MainActivity.ACTION_INSTALL_UPDATE)
+        val intent = UiIntents.main(context)
+            .setAction(UiIntents.ACTION_INSTALL_UPDATE)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         showUpdate(context, context.getString(R.string.notif_update_available, version), context.getString(R.string.notif_update_available_text), intent)
     }
@@ -138,7 +137,7 @@ object Notifications {
         context.getSystemService(NotificationManager::class.java).notify(id, notification)
     }
 
-    private fun mainIntent(context: Context) = Intent(context, MainActivity::class.java)
+    private fun mainIntent(context: Context) = UiIntents.main(context)
 
     private fun pendingActivity(context: Context, requestCode: Int, intent: Intent): PendingIntent =
         PendingIntent.getActivity(context, requestCode, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

@@ -33,7 +33,7 @@ class UpdateJobService : JobService() {
         val attempt = params.extras.getInt(UpdateJobs.KEY_ATTEMPT)
         val app = applicationContext
         executors.getValue(kind).execute {
-            if (!daily) UpdateJobs.started(kind)
+            if (!daily) UpdateJobs.started(app, kind)
             val outcome = try {
                 run(app, kind, daily)
             } catch (e: Exception) {

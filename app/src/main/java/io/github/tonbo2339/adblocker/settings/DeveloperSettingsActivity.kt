@@ -1,31 +1,29 @@
 package io.github.tonbo2339.adblocker.settings
 
-import android.content.Context
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.text.format.Formatter
+import android.util.Log
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import io.github.tonbo2339.adblocker.BuildConfig
 import io.github.tonbo2339.adblocker.R
-import io.github.tonbo2339.adblocker.block.BlockList
-import io.github.tonbo2339.adblocker.block.BlockListUpdater
-import io.github.tonbo2339.adblocker.block.UserRules
 import io.github.tonbo2339.adblocker.data.Prefs
-import io.github.tonbo2339.adblocker.log.DebugLog
-import io.github.tonbo2339.adblocker.vpn.AdBlockVpnService
-import io.github.tonbo2339.adblocker.vpn.Pause
-import io.github.tonbo2339.adblocker.vpn.WifiNetworks
-import java.io.IOException
+import io.github.tonbo2339.adblocker.ipc.Core
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.concurrent.thread
 
-/** 開発者向け (アップデートの画面でバージョンを 5 回タップすると、設定に出る): デバッグログ。 */
+/**
+ * 開発者向け (アップデートの画面でバージョンを 5 回タップすると、設定に出る): デバッグログ。
+ * ログは本体のプロセスが書くので、オン / オフ・大きさ・削除・書き出しは Core を通す (先頭に付ける状態は log/Diagnostics)。
+ */
 class DeveloperSettingsActivity : SettingsPageActivity() {
+    private companion object {
+        const val TAG = "DeveloperSettings"
+    }
+
     override val pageTitle = R.string.title_developer
 
     private lateinit var exportRow: SettingRow
@@ -39,11 +37,9 @@ class DeveloperSettingsActivity : SettingsPageActivity() {
         val context = this@DeveloperSettingsActivity
         card(spaced = true) {
             toggle(R.string.row_debug_log, R.drawable.ic_g_doc, R.color.sys_gray, Prefs.debugLog(context)) {
-                Prefs.setDebugLog(context, it)
-                if (it) DebugLog.i("Developer", "debug log on\n" + diagnostics(context))
                 // オンにしたときの最初の書き込みも、オフにしたときの削除も、別のスレッドで後から行われる。
-                // すぐに表示し直すと、オンで「0 B」、オフで消す前の大きさが出てしまうので、終わってから表示する
-                DebugLog.afterPending { runOnUiThread { if (!isDestroyed) refresh() } }
+                // すぐに表示し直すと、オンで「0 B」、オフで消す前の大きさが出てしまうので、終わってからの大きさを表示する
+                inBackground({ Core.debugSet(applicationContext, it) }) { showSize(it) }
             }
         }
         footer(R.string.debug_log_footer)
@@ -53,7 +49,7 @@ class DeveloperSettingsActivity : SettingsPageActivity() {
                 exportLauncher.launch("AdBlocker-debug-" + SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date()) + ".txt")
             }
             action(R.string.row_clear_debug_log, R.drawable.ic_g_refresh, R.color.sys_gray) {
-                DebugLog.clear { runOnUiThread { if (!isDestroyed) refresh() } }
+                inBackground({ Core.debugClear(applicationContext) }) { refresh() }
             }
         }
         sizeFooter = footer()
@@ -69,35 +65,32 @@ class DeveloperSettingsActivity : SettingsPageActivity() {
     }
 
     override fun refresh() {
-        sizeFooter.text = getString(R.string.debug_log_size, Formatter.formatShortFileSize(this, DebugLog.size()))
+        showSize(Core.debugSize(this))
+    }
+
+    private fun showSize(bytes: Long) {
+        sizeFooter.text = getString(R.string.debug_log_size, Formatter.formatShortFileSize(this, bytes))
+    }
+
+    /** work を別のスレッドで行い、終わったら (画面が残っていれば) done をメインスレッドで呼ぶ。本体のプロセスにつながらなければ何もしない。 */
+    private fun <T> inBackground(work: () -> T, done: (T) -> Unit) {
+        thread {
+            val result = try {
+                work()
+            } catch (e: IllegalStateException) {
+                Log.w(TAG, "main process call failed", e)
+                return@thread
+            }
+            runOnUiThread { if (!isDestroyed) done(result) }
+        }
     }
 
     private fun exportTo(uri: Uri) {
         val app = applicationContext
         exportRow.busy = true
-        thread {
-            val ok = try {
-                app.contentResolver.openOutputStream(uri, "wt")?.use { DebugLog.export(it, diagnostics(app)) } != null
-            } catch (e: IOException) {
-                false
-            }
-            runOnUiThread {
-                if (!isDestroyed) exportRow.busy = false
-                Toast.makeText(app, if (ok) R.string.export_debug_log_done else R.string.export_failed, Toast.LENGTH_SHORT).show()
-            }
+        transferFile(uri, "wt", Core::debugExport) { ok ->
+            if (!isDestroyed) exportRow.busy = false
+            Toast.makeText(app, if (ok) R.string.export_debug_log_done else R.string.export_failed, Toast.LENGTH_SHORT).show()
         }
-    }
-
-    /** 書き出すログの先頭に付ける、アプリと端末の状態 (ドメイン名や Wi-Fi の名前は含めない)。 */
-    private fun diagnostics(context: Context): String = buildString {
-        appendLine("AdBlocker v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-        appendLine("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}")
-        appendLine("Time: " + SimpleDateFormat("yyyy/MM/dd HH:mm:ss Z", Locale.US).format(Date()))
-        appendLine("Enabled: ${Prefs.isEnabled(context)}, state: ${AdBlockVpnService.state}, paused: ${Pause.isPaused()}, unblocked Wi-Fi now: ${WifiNetworks.isUnblocked()}")
-        appendLine("Blocklists: ${BlockListUpdater.sources(context).joinToString { if (it.builtIn) it.id else "custom" }}; domains: ${BlockList.size}")
-        appendLine("Rules: block ${UserRules.list(UserRules.Kind.BLOCK).size}, allow ${UserRules.list(UserRules.Kind.ALLOW).size}; excluded apps: ${Prefs.installedExcluded(context).size}")
-        appendLine("Unblocked Wi-Fi networks: ${WifiNetworks.list.size}; location permission: ${WifiNetworks.permission(context)}, location on: ${WifiNetworks.locationEnabled(context)}")
-        appendLine("Encrypted DNS: ${Prefs.encryptedDns(context)?.id ?: "off"}; capture public DNS: ${Prefs.captureHardcodedDns(context)}")
-        appendLine("Query log: ${Prefs.queryLogEnabled(context)} (keep ${Prefs.logRetentionDays(context)} days)")
     }
 }

@@ -8,11 +8,10 @@ import androidx.core.view.isVisible
 import io.github.tonbo2339.adblocker.BuildConfig
 import io.github.tonbo2339.adblocker.R
 import io.github.tonbo2339.adblocker.block.BlockListUpdater
-import io.github.tonbo2339.adblocker.block.UserRules
 import io.github.tonbo2339.adblocker.data.Prefs
+import io.github.tonbo2339.adblocker.ipc.Core
 import io.github.tonbo2339.adblocker.ui.AppListActivity
 import io.github.tonbo2339.adblocker.ui.RulesActivity
-import io.github.tonbo2339.adblocker.vpn.WifiNetworks
 
 /**
  * 設定のトップ (ホームの右上の ≡ から開く)。iOS の設定アプリと同じく、項目ごとのページへの入り口だけを並べる。
@@ -92,13 +91,13 @@ class SettingsActivity : SettingsPageActivity() {
     private fun open(page: Class<*>) = startActivity(Intent(this, page))
 
     override fun refresh() {
-        rules.value = getString(R.string.rules_value, UserRules.size)
+        rules.value = getString(R.string.rules_value, Core.rulesSize(this))
         lists.value = getString(R.string.rules_value, BlockListUpdater.sources(this).size)
         dns.value = Prefs.encryptedDns(this)?.title ?: getString(R.string.encrypted_dns_off)
         exclusions.value = getString(R.string.exclusion_value, Prefs.installedExcluded(this).size)
         log.value = if (Prefs.queryLogEnabled(this)) logRetentionLabel(Prefs.logRetentionDays(this)) else getString(R.string.log_off_value)
         updates.value = updateTimeLabel()
-        wifi.value = getString(R.string.rules_value, WifiNetworks.list.size)
+        wifi.value = getString(R.string.rules_value, Core.wifiList(this).size)
         developer.layout.isVisible = Prefs.developerMode(this)
     }
 }

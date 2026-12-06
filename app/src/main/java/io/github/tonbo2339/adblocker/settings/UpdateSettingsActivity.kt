@@ -3,12 +3,14 @@ package io.github.tonbo2339.adblocker.settings
 import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
+import android.database.ContentObserver
 import android.os.Bundle
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import io.github.tonbo2339.adblocker.BuildConfig
 import io.github.tonbo2339.adblocker.R
 import io.github.tonbo2339.adblocker.data.Prefs
+import io.github.tonbo2339.adblocker.ipc.Core
 import io.github.tonbo2339.adblocker.update.AppUpdater
 import io.github.tonbo2339.adblocker.update.UpdateJobs
 
@@ -36,7 +38,8 @@ class UpdateSettingsActivity : SettingsPageActivity() {
      */
     private var awaitedSeq = -1
 
-    private val jobListener: () -> Unit = { onAppUpdateStatus(UpdateJobs.status(this, UpdateJobs.Kind.APP_UPDATE)) }
+    /** 更新のジョブの様子を見張る (表示している間だけ)。 */
+    private var jobWatcher: ContentObserver? = null
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
@@ -52,7 +55,7 @@ class UpdateSettingsActivity : SettingsPageActivity() {
             toggle(R.string.row_wifi_only, R.drawable.ic_g_wifi, R.color.accent_blue, Prefs.updateOnWifiOnly(context)) {
                 Prefs.setUpdateOnWifiOnly(context, it)
                 // 毎日の回の条件を予約し直す (次回の予定は保たれる)
-                UpdateJobs.scheduleDaily(context)
+                Core.jobsScheduleDaily(context)
             }
         }
         footer(R.string.wifi_only_footer)
@@ -106,22 +109,24 @@ class UpdateSettingsActivity : SettingsPageActivity() {
     override fun onStart() {
         super.onStart()
         // 閉じている間に終わった確認の結果も、ここで反映する
-        UpdateJobs.addListener(jobListener)
-        jobListener()
+        jobWatcher = Core.watchJobs(this) { onAppUpdateStatus() }
+        onAppUpdateStatus()
     }
 
     override fun onStop() {
-        UpdateJobs.removeListener(jobListener)
+        jobWatcher?.let { Core.stopWatchingJobs(this, it) }
+        jobWatcher = null
         super.onStop()
     }
 
     private fun checkAppUpdate() {
-        awaitedSeq = UpdateJobs.status(this, UpdateJobs.Kind.APP_UPDATE).seq
-        UpdateJobs.runNow(this, UpdateJobs.Kind.APP_UPDATE)
+        awaitedSeq = Core.jobsStatus(this, UpdateJobs.Kind.APP_UPDATE).seq
+        Core.jobsRunNow(this, UpdateJobs.Kind.APP_UPDATE)
     }
 
     /** 「アップデートを確認」の進み具合と、このタップで始めた確認の結果を表示する。 */
-    private fun onAppUpdateStatus(status: UpdateJobs.Status) {
+    private fun onAppUpdateStatus() {
+        val status = Core.jobsStatus(this, UpdateJobs.Kind.APP_UPDATE)
         checkRow.busy = status.phase != UpdateJobs.Phase.IDLE
         checkRow.title = getString(
             when (status.phase) {
@@ -167,7 +172,7 @@ class UpdateSettingsActivity : SettingsPageActivity() {
     private fun setUpdateTime(minutes: Int?) {
         Prefs.setUpdateTimeMinutes(this, minutes)
         // 次回の予定を新しい時刻で作り直す
-        UpdateJobs.scheduleDaily(this, retime = true)
+        Core.jobsScheduleDaily(this, retime = true)
         refresh()
     }
 }

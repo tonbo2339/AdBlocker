@@ -1,8 +1,6 @@
 package io.github.tonbo2339.adblocker
 
-import android.app.Activity
 import android.app.Application
-import android.os.Bundle
 import io.github.tonbo2339.adblocker.block.BlockListUpdater
 import io.github.tonbo2339.adblocker.block.UserRules
 import io.github.tonbo2339.adblocker.data.Prefs
@@ -16,16 +14,10 @@ import kotlin.concurrent.thread
 
 class AdBlockerApp : Application() {
 
-    companion object {
-        /** アプリの画面が 1 つでも表示されているか (更新の確認画面をその場で出すか、通知にするかの判断に使う)。 */
-        @Volatile
-        var inForeground = false
-            private set
-    }
-
     override fun onCreate() {
         super.onCreate()
-        registerActivityLifecycleCallbacks(ForegroundTracker())
+        // 画面のプロセス (":ui") では何も読み込まない。本体の状態は ipc/Core を通して使う
+        if (!Proc.isMain(this)) return
         Prefs.migrate(this)
         // VPN と画面の両方から使うので、プロセスの開始時に読み込む
         UserRules.load(this)
@@ -44,26 +36,5 @@ class AdBlockerApp : Application() {
             UpdateJobs.removeLegacyWork(this)
             if (BlockListUpdater.hasMissing(this)) UpdateJobs.runNow(this, UpdateJobs.Kind.BLOCKLIST)
         }
-    }
-
-    /** 表示中 (onStart〜onStop) の画面の数を数える。メインスレッドからだけ呼ばれる。 */
-    private class ForegroundTracker : ActivityLifecycleCallbacks {
-        private var started = 0
-
-        override fun onActivityStarted(activity: Activity) {
-            started++
-            inForeground = true
-        }
-
-        override fun onActivityStopped(activity: Activity) {
-            started--
-            inForeground = started > 0
-        }
-
-        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
-        override fun onActivityResumed(activity: Activity) {}
-        override fun onActivityPaused(activity: Activity) {}
-        override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
-        override fun onActivityDestroyed(activity: Activity) {}
     }
 }

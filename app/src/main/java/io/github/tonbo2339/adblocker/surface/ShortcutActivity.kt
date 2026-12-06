@@ -5,7 +5,6 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import io.github.tonbo2339.adblocker.R
-import io.github.tonbo2339.adblocker.ui.MainActivity
 import io.github.tonbo2339.adblocker.vpn.BlockingControl
 import io.github.tonbo2339.adblocker.vpn.BlockingControl.Outcome
 
@@ -40,7 +39,7 @@ class ShortcutActivity : Activity() {
     }
 
     private fun openApp() {
-        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        startActivity(UiIntents.main(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     private fun toast(message: Int) {

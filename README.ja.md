@@ -215,8 +215,9 @@ Android 12 以上では、2 回目以降のアップデートは確認なしで�
 | ファイル | 内容 |
 |---|---|
 | `AdBlockerApp.kt` | アプリの開始時の準備 |
+| `Proc.kt` / `ipc/` / `surface/UiIntents.kt` | 画面は別のプロセス (`:ui`) で動かし、画面のメモリが、常に動いている VPN のプロセスに残らないようにしています: どちらのプロセスか / 画面から VPN のプロセスへの問い合わせ (`Core` → `CoreProvider` → `CoreHandlers`) / 通知やタイルから画面を開く |
 | `surface/Notifications.kt` / `data/Prefs.kt` | 通知 / 設定の保存 |
-| `log/DebugLog.kt` / `dns/DnsDebugStats.kt` / `settings/DeveloperSettingsActivity.kt` | 不具合調査用のデバッグログ / その DNS の件数と失敗の記録 / 開発者向けの設定 (「設定 → アップデート」でバージョンを 5 回タップ)。ドメイン名や Wi-Fi の名前は記録しません |
+| `log/DebugLog.kt` / `log/Diagnostics.kt` / `dns/DnsDebugStats.kt` / `settings/DeveloperSettingsActivity.kt` | 不具合調査用のデバッグログ / その先頭に書くアプリの状態 / その DNS の件数と失敗の記録 / 開発者向けの設定 (「設定 → アップデート」でバージョンを 5 回タップ)。ドメイン名や Wi-Fi の名前は記録しません |
 
 ## ライセンス
 

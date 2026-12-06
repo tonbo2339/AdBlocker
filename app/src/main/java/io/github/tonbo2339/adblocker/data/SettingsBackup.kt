@@ -24,6 +24,9 @@ object SettingsBackup {
     private const val APP = "AdBlocker"
     private const val FORMAT = 1
 
+    /** 読み込むファイルの大きさの上限。設定のファイルは小さいので、これより大きいものは別のファイルとみなす。 */
+    const val MAX_BYTES = 1_000_000
+
     fun export(context: Context): String {
         val settings = JSONObject()
             .put("query_log", Prefs.queryLogEnabled(context))

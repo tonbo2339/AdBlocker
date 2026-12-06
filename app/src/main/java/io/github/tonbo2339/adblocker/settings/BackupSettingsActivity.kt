@@ -5,8 +5,7 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import io.github.tonbo2339.adblocker.R
-import io.github.tonbo2339.adblocker.data.SettingsBackup
-import java.io.IOException
+import io.github.tonbo2339.adblocker.ipc.Core
 
 /** バックアップ: 設定の書き出しと読み込み。 */
 class BackupSettingsActivity : SettingsPageActivity() {
@@ -32,36 +31,23 @@ class BackupSettingsActivity : SettingsPageActivity() {
         footer(R.string.backup_footer)
     }
 
+    /** 書き出し・読み込みは本体のプロセスが行う (ルールや設定を持っているのは本体)。 */
     private fun exportTo(uri: Uri) {
-        val ok = try {
-            contentResolver.openOutputStream(uri, "wt")?.use { it.write(SettingsBackup.export(this).toByteArray()) } != null
-        } catch (e: IOException) {
-            false
+        val app = applicationContext
+        transferFile(uri, "wt", Core::backupExport) { ok ->
+            Toast.makeText(app, if (ok) R.string.export_done else R.string.export_failed, Toast.LENGTH_SHORT).show()
         }
-        Toast.makeText(this, if (ok) R.string.export_done else R.string.export_failed, Toast.LENGTH_SHORT).show()
     }
 
+    /** このアプリの書き出したファイルでない・大きすぎる (SettingsBackup.MAX_BYTES) ときは失敗。 */
     private fun importFrom(uri: Uri) {
-        try {
-            // 設定のファイルは小さい。大きすぎるものは別のファイルとみなす
-            // (全部を読んでから大きさを見ると、大きなファイルを選んだときにメモリが足りなくなるので、上限の少し先までしか読まない)
-            val text = contentResolver.openInputStream(uri)?.use { input ->
-                val limit = 1_000_000
-                val out = java.io.ByteArrayOutputStream()
-                val buf = ByteArray(8192)
-                while (true) {
-                    val n = input.read(buf)
-                    if (n < 0) break
-                    out.write(buf, 0, n)
-                    if (out.size() > limit) throw IOException("too large")
-                }
-                out.toString(Charsets.UTF_8.name())
-            } ?: throw IOException("cannot open")
-            SettingsBackup.import(this, text)
-        } catch (e: IOException) {
-            Toast.makeText(this, R.string.import_failed, Toast.LENGTH_LONG).show()
-            return
+        val app = applicationContext
+        transferFile(uri, "r", Core::backupImport) { ok ->
+            if (ok) {
+                Toast.makeText(app, R.string.import_done, Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(app, R.string.import_failed, Toast.LENGTH_LONG).show()
+            }
         }
-        Toast.makeText(this, R.string.import_done, Toast.LENGTH_SHORT).show()
     }
 }

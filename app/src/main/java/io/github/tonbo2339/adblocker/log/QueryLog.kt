@@ -1,6 +1,5 @@
 package io.github.tonbo2339.adblocker.log
 
-import io.github.tonbo2339.adblocker.block.ListBreakdown
 import io.github.tonbo2339.adblocker.block.Verdict
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -152,6 +151,9 @@ object SessionStats {
     /** 数えるたびに増える (top() の結果を使い回せるかの判断に使う)。 */
     private val changes = AtomicLong()
 
+    /** ブロックを数えるたび・リセットのたびに変わる (画面のリスト別の数え直しの判断に使う)。 */
+    fun version(): Long = changes.get()
+
     /** 直前の top() の結果。changes が同じ間は、並べ替えずにこれを返す。 */
     private class Top(val map: Map<String, AtomicInteger>, val n: Int, val at: Long, val result: List<Pair<String, Int>>)
 
@@ -197,6 +199,6 @@ object SessionStats {
         cacheHits.set(0)
         noAnswers.set(0)
         changes.incrementAndGet()
-        ListBreakdown.clear()
+        // リスト別 (ListBreakdown) は画面のプロセスにあるので、画面の側で消す
     }
 }

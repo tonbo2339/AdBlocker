@@ -16,10 +16,10 @@ import android.widget.Toast
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.app.AlertDialog
 import io.github.tonbo2339.adblocker.R
-import io.github.tonbo2339.adblocker.block.BlockList
 import io.github.tonbo2339.adblocker.block.DomainCheck
 import io.github.tonbo2339.adblocker.block.UserRules
 import io.github.tonbo2339.adblocker.databinding.DialogDomainBinding
+import io.github.tonbo2339.adblocker.ipc.Core
 import kotlin.concurrent.thread
 
 /** ログやよくブロックしたドメインの行をタップしたときのメニュー (理由・ブロック / 許可 / ルールの削除 / コピー)。 */
@@ -29,21 +29,21 @@ object DomainActions {
      * blocked: 今ブロックされているか (CNAME 隠しはリストを見ても分からないので、ログからは結果を渡す)。
      * 先頭に、ブロックされる (されない) 理由を出す。リストのファイルを読むので、開いてから別のスレッドで調べて差し替える。
      */
-    fun show(activity: Activity, domain: String, blocked: Boolean = BlockList.isBlocked(domain)) {
+    fun show(activity: Activity, domain: String, blocked: Boolean) {
         val actions = mutableListOf<Action>()
-        val owner = UserRules.ruleOwner(domain)
+        val owner = Core.rulesOwner(activity, domain)
         if (owner != null) {
             // 親ドメインのルールが効いている場合もあるので、効いているルールそのものを外す
             val (kind, ruleDomain) = owner
             actions += Action(activity.getString(R.string.action_remove_rule, ruleDomain), destructive = true) {
-                UserRules.remove(activity, kind, ruleDomain)
+                Core.rulesRemove(activity, kind, ruleDomain)
                 toast(activity, activity.getString(R.string.rule_removed))
             }
         } else {
             val kind = if (blocked) UserRules.Kind.ALLOW else UserRules.Kind.BLOCK
             val label = if (kind == UserRules.Kind.ALLOW) R.string.action_allow else R.string.action_block
             actions += Action(activity.getString(label)) {
-                UserRules.add(activity, kind, domain)
+                Core.rulesAdd(activity, kind, domain)
                 val done = if (kind == UserRules.Kind.ALLOW) R.string.rule_added_allow else R.string.rule_added_block
                 toast(activity, activity.getString(done, domain))
             }
@@ -66,7 +66,7 @@ object DomainActions {
 
         val app = activity.applicationContext
         thread {
-            val result = DomainCheck.check(app, domain)
+            val result = check(app, domain)
             activity.runOnUiThread {
                 if (activity.isFinishing || activity.isDestroyed || !dialog.isShowing) return@runOnUiThread
                 view.reason.text = headline(activity, result)
@@ -96,7 +96,7 @@ object DomainActions {
     fun explain(activity: Activity, domain: String) {
         val app = activity.applicationContext
         thread {
-            val result = DomainCheck.check(app, domain)
+            val result = check(app, domain)
             activity.runOnUiThread {
                 if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                 AlertDialog.Builder(activity)
@@ -121,9 +121,9 @@ object DomainActions {
     /** 結果の理由を 1 行ずつ並べた文。 */
     private fun explanation(context: Context, r: DomainCheck.Result): String {
         val lines = mutableListOf<String>()
-        if (r.paused) lines += context.getString(R.string.diag_paused)
-        if (r.wifiUnblocked) lines += context.getString(R.string.diag_wifi)
-        r.userRule?.let { (kind, rule) ->
+        if (r.live.paused) lines += context.getString(R.string.diag_paused)
+        if (r.live.wifiUnblocked) lines += context.getString(R.string.diag_wifi)
+        r.live.userRule?.let { (kind, rule) ->
             lines += context.getString(if (kind == UserRules.Kind.ALLOW) R.string.diag_user_allow else R.string.diag_user_block, rule)
         }
         r.builtinAllowed?.let { lines += context.getString(R.string.diag_builtin_allow, it) }
@@ -134,6 +134,13 @@ object DomainActions {
         if (!r.blocked) lines += context.getString(R.string.diag_cname_note)
         return lines.joinToString("\n")
     }
+
+    /**
+     * 本体の今の状態 (ブロックリスト・一時停止・Wi-Fi・ルール) に、リストのファイルで当たる行を足す。
+     * ファイルはこの (画面の) プロセスで読む。別のスレッドで呼ぶ。
+     */
+    private fun check(context: Context, domain: String): DomainCheck.Result =
+        DomainCheck.check(context, domain, Core.domainLive(context, domain))
 
     private fun toast(activity: Activity, text: String) {
         Toast.makeText(activity, text, Toast.LENGTH_SHORT).show()

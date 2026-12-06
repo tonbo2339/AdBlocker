@@ -11,8 +11,8 @@ import io.github.tonbo2339.adblocker.R
 import io.github.tonbo2339.adblocker.block.Verdict
 import io.github.tonbo2339.adblocker.databinding.ItemLogBinding
 import io.github.tonbo2339.adblocker.databinding.ItemLogHeaderBinding
+import io.github.tonbo2339.adblocker.ipc.Core
 import io.github.tonbo2339.adblocker.log.QueryLog
-import io.github.tonbo2339.adblocker.log.QueryLogFiles
 import io.github.tonbo2339.adblocker.log.logPeriodText
 import io.github.tonbo2339.adblocker.vpn.AppLabels
 import java.text.NumberFormat
@@ -34,17 +34,27 @@ class LogAdapter(private val activity: Activity) : RecyclerView.Adapter<Recycler
     var header: ItemLogHeaderBinding? = null
         private set
     private var entries: List<QueryLog.Entry> = emptyList()
+
+    /** 本体のプロセスから受け取ったログの全体 (新しい順) と、その版。版が変わったときだけ受け取り直す。 */
+    private var all: List<QueryLog.Entry> = emptyList()
+    private var fetchedVersion = -1L
+    private var logEnabled = true
+    private var retentionDays = 0
     private var shownVersion = -1L
     private var query = ""
     private var blockedOnly = false
 
     /** ログが変わっていれば表示し直す。force なら変わっていなくても (絞り込みを変えたとき・設定から戻ったとき)。 */
     fun refresh(force: Boolean = false) {
-        val version = QueryLog.version
-        if (!force && version == shownVersion) return
-        shownVersion = version
+        val snapshot = Core.log(activity, fetchedVersion)
+        snapshot.entries?.let { all = it }
+        fetchedVersion = snapshot.version
+        logEnabled = snapshot.enabled
+        retentionDays = snapshot.retentionDays
+        if (!force && snapshot.version == shownVersion) return
+        shownVersion = snapshot.version
         val q = query
-        val list = QueryLog.snapshot().filter { e ->
+        val list = all.filter { e ->
             (!blockedOnly || e.verdict.blocked) && (q.isEmpty() || e.domain.contains(q) || e.app?.let { appMatches(it, q) } == true)
         }
         val old = entries.size
@@ -65,10 +75,10 @@ class LogAdapter(private val activity: Activity) : RecyclerView.Adapter<Recycler
         val h = header ?: return
         h.filterAll.isSelected = !blockedOnly
         h.filterBlocked.isSelected = blockedOnly
-        val enabled = QueryLog.enabled
+        val enabled = logEnabled
         h.logFooter.isVisible = enabled
         val capacity = NumberFormat.getIntegerInstance().format(QueryLog.CAPACITY)
-        val days = QueryLogFiles.retentionDays
+        val days = retentionDays
         h.logFooter.text = if (days == 0) {
             activity.getString(R.string.log_footer, capacity)
         } else {

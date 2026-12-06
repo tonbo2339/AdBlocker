@@ -10,7 +10,6 @@ import android.service.quicksettings.TileService
 import android.util.Log
 import io.github.tonbo2339.adblocker.R
 import io.github.tonbo2339.adblocker.data.Prefs
-import io.github.tonbo2339.adblocker.ui.MainActivity
 import io.github.tonbo2339.adblocker.vpn.BlockingControl
 import io.github.tonbo2339.adblocker.vpn.Pause
 import io.github.tonbo2339.adblocker.vpn.WifiNetworks
@@ -70,7 +69,7 @@ class AdBlockTileService : TileService() {
     }
 
     private fun launchMainActivity() {
-        val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val intent = UiIntents.main(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startActivityAndCollapse(
                 PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)

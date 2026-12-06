@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.Build
-import io.github.tonbo2339.adblocker.AdBlockerApp
+import io.github.tonbo2339.adblocker.Proc
 import io.github.tonbo2339.adblocker.log.DebugLog
 import io.github.tonbo2339.adblocker.surface.Notifications
 
@@ -17,7 +17,7 @@ class InstallResultReceiver : BroadcastReceiver() {
                 val confirm = confirmIntent(intent) ?: return
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 // 画面を開いていなければアクティビティを出せないので、通知から確認画面を開いてもらう
-                if (AdBlockerApp.inForeground) {
+                if (Proc.uiVisible(context)) {
                     context.startActivity(confirm)
                 } else {
                     Notifications.updateNeedsConfirmation(context, confirm)

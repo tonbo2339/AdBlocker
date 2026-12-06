@@ -35,6 +35,7 @@
 
         <activity
             android:name=".ui.MainActivity"
+            android:process=":ui"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -57,66 +58,77 @@
 
         <activity
             android:name=".ui.AppListActivity"
+            android:process=":ui"
             android:exported="false"
             android:label="@string/title_exclusions"
             android:parentActivityName=".settings.SettingsActivity" />
 
         <activity
             android:name=".settings.SettingsActivity"
+            android:process=":ui"
             android:exported="false"
             android:label="@string/title_settings"
             android:parentActivityName=".ui.MainActivity" />
 
         <activity
             android:name=".settings.DnsSettingsActivity"
+            android:process=":ui"
             android:exported="false"
             android:label="@string/title_dns"
             android:parentActivityName=".settings.SettingsActivity" />
 
         <activity
             android:name=".settings.LogSettingsActivity"
+            android:process=":ui"
             android:exported="false"
             android:label="@string/title_log"
             android:parentActivityName=".settings.SettingsActivity" />
 
         <activity
             android:name=".settings.UpdateSettingsActivity"
+            android:process=":ui"
             android:exported="false"
             android:label="@string/title_updates"
             android:parentActivityName=".settings.SettingsActivity" />
 
         <activity
             android:name=".settings.NotificationSettingsActivity"
+            android:process=":ui"
             android:exported="false"
             android:label="@string/section_notifications"
             android:parentActivityName=".settings.SettingsActivity" />
 
         <activity
             android:name=".settings.BackupSettingsActivity"
+            android:process=":ui"
             android:exported="false"
             android:label="@string/section_backup"
             android:parentActivityName=".settings.SettingsActivity" />
 
         <activity
             android:name=".settings.WifiSettingsActivity"
+            android:process=":ui"
             android:exported="false"
             android:label="@string/title_unblocked_wifi"
             android:parentActivityName=".settings.SettingsActivity" />
 
         <activity
             android:name=".settings.DeveloperSettingsActivity"
+            android:process=":ui"
             android:exported="false"
             android:label="@string/title_developer"
             android:parentActivityName=".settings.SettingsActivity" />
 
         <activity
             android:name=".settings.BlocklistsActivity"
+            android:process=":ui"
             android:exported="false"
             android:label="@string/title_blocklists"
             android:parentActivityName=".settings.SettingsActivity" />
 
         <activity
             android:name=".ui.RulesActivity"
+            android:process=":ui"
             android:exported="false"
             android:label="@string/title_rules"
             android:parentActivityName=".settings.SettingsActivity" />
@@ -201,6 +213,12 @@
             android:name=".update.UpdateJobService"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- 画面のプロセス (":ui") から本体のプロセスを呼ぶ窓口 (ipc/Core.kt)。外には公開しない -->
+        <provider
+            android:name=".ipc.CoreProvider"
+            android:authorities="${applicationId}.core"
+            android:exported="false" />
     </application>
 
 </manifest>

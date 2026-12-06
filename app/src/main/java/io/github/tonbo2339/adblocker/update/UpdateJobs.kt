@@ -5,21 +5,20 @@ import android.app.job.JobScheduler
 import android.content.ComponentName
 import android.content.Context
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.os.PersistableBundle
 import io.github.tonbo2339.adblocker.data.Prefs
+import io.github.tonbo2339.adblocker.ipc.CoreApi
 import io.github.tonbo2339.adblocker.log.DebugLog
 import java.io.File
 import java.util.Calendar
 import java.util.Date
-import java.util.concurrent.CopyOnWriteArraySet
 
 /**
  * ブロックリストとアプリの更新を、Android の JobScheduler で予約する
  * (WorkManager は使わない。APK と常駐するプロセスのメモリを減らすため。2026-12-06)。
  * - 毎日の自動更新: 1 回きりのジョブで予約し、終わるたびに次の回を予約し直す (時刻の指定を守るため。計算は UpdateSchedule)。
- * - 今すぐ: 画面のボタンと、足したリストのダウンロード。進み具合と結果は status() で見られ、変わると listener に知らせる。
+ * - 今すぐ: 画面のボタンと、足したリストのダウンロード。進み具合と結果は status() で見られ、変わると CoreApi.jobsUri に知らせる
+ *   (画面は別のプロセスなので、Core.watchJobs で受け取る)。
  * ジョブは端末を再起動しても残る (setPersisted)。実行するのは UpdateJobService。
  */
 object UpdateJobs {
@@ -50,8 +49,6 @@ object UpdateJobs {
     }
 
     private val states = Kind.entries.associateWith { NowState() }
-    private val listeners = CopyOnWriteArraySet<() -> Unit>()
-    private val main = Handler(Looper.getMainLooper())
 
     private fun scheduler(context: Context): JobScheduler = context.getSystemService(JobScheduler::class.java)
 
@@ -79,7 +76,7 @@ object UpdateJobs {
     fun runNow(context: Context, kind: Kind) {
         if (states.getValue(kind).running || scheduler(context).getPendingJob(kind.nowId) != null) return
         scheduleNow(context, kind, attempt = 0, delayMs = 0)
-        changed()
+        changed(context)
     }
 
     /** 「今すぐ」の様子。 */
@@ -94,15 +91,6 @@ object UpdateJobs {
             else -> Phase.WAITING_NETWORK
         }
         return Status(phase, state.seq, state.outcome)
-    }
-
-    /** status() が変わったら、メインスレッドで呼ぶ。 */
-    fun addListener(listener: () -> Unit) {
-        listeners += listener
-    }
-
-    fun removeListener(listener: () -> Unit) {
-        listeners -= listener
     }
 
     /**
@@ -143,9 +131,9 @@ object UpdateJobs {
     }
 
     /** UpdateJobService が「今すぐ」を始めるときに呼ぶ。 */
-    internal fun started(kind: Kind) {
+    internal fun started(context: Context, kind: Kind) {
         states.getValue(kind).running = true
-        changed()
+        changed(context)
     }
 
     /**
@@ -172,7 +160,7 @@ object UpdateJobs {
             state.seq++
         }
         state.running = false
-        changed()
+        changed(context)
     }
 
     /** 前に確認できた時刻 (時刻の指定が無いとき、その 24 時間後に次の回を予約する)。 */
@@ -207,7 +195,8 @@ object UpdateJobs {
         if (scheduler(context).schedule(job) != JobScheduler.RESULT_SUCCESS) DebugLog.i(TAG, "failed to schedule job $id")
     }
 
-    private fun changed() {
-        main.post { for (listener in listeners) listener() }
+    /** status() が変わったことを、画面のプロセスに知らせる (Core.watchJobs)。 */
+    private fun changed(context: Context) {
+        context.contentResolver.notifyChange(CoreApi.jobsUri(context), null)
     }
 }

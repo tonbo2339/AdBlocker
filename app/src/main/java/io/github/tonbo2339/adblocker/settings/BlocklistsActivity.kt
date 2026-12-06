@@ -1,6 +1,7 @@
 package io.github.tonbo2339.adblocker.settings
 
 import android.content.Intent
+import android.database.ContentObserver
 import android.icu.text.ListFormatter
 import android.net.Uri
 import android.os.Bundle
@@ -16,12 +17,14 @@ import io.github.tonbo2339.adblocker.block.BlockListSource
 import io.github.tonbo2339.adblocker.block.BlockListUpdater
 import io.github.tonbo2339.adblocker.data.Prefs
 import io.github.tonbo2339.adblocker.databinding.ItemSourceRowBinding
+import io.github.tonbo2339.adblocker.ipc.Core
 import io.github.tonbo2339.adblocker.ui.showInputDialog
 import io.github.tonbo2339.adblocker.update.UpdateJobs
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 
 /** ブロックリスト: 状態 (件数・最終確認・今すぐ更新)、使うリストの選択 (組み込みのオン / オフと、URL での追加)。 */
@@ -50,13 +53,20 @@ class BlocklistsActivity : SettingsPageActivity() {
     /** 件数を数え直した時点の seq。更新が終わって増えたら、数え直す。 */
     private var countedSeq = 0
 
-    private val jobListener: () -> Unit = { onUpdateStatus(UpdateJobs.status(this, UpdateJobs.Kind.BLOCKLIST)) }
+    /** 更新のジョブの様子を見張る (表示している間だけ)。 */
+    private var jobWatcher: ContentObserver? = null
+
+    /** ブロックしているドメインの数 (本体のプロセスに尋ねる。読み込みに時間がかかるので、別のスレッドで受け取る)。 */
+    private var domainCount: Int? = null
 
     /** 取得元ごとのルール数 (ファイルを読んで数える)。 */
     private var counts: Map<String, Int?> = emptyMap()
 
     /** 端末のファイルの取得元の名前 (ファイルの提供元に尋ねるので、別のスレッドで調べる)。 */
     private var names: Map<String, String> = emptyMap()
+
+    /** 選択の変更を本体に送るスレッド (selectionChanged)。 */
+    private val selectionExecutor = Executors.newSingleThreadExecutor()
 
     private val filePicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) addFile(uri)
@@ -70,8 +80,8 @@ class BlocklistsActivity : SettingsPageActivity() {
             checkedRow = info(R.string.row_last_checked)
             updateRow = action(R.string.row_update_now) {
                 val context = this@BlocklistsActivity
-                awaitedSeq = UpdateJobs.status(context, UpdateJobs.Kind.BLOCKLIST).seq
-                UpdateJobs.runNow(context, UpdateJobs.Kind.BLOCKLIST)
+                awaitedSeq = Core.jobsStatus(context, UpdateJobs.Kind.BLOCKLIST).seq
+                Core.jobsRunNow(context, UpdateJobs.Kind.BLOCKLIST)
             }
         }
         sourcesFooter = footer()
@@ -84,18 +94,14 @@ class BlocklistsActivity : SettingsPageActivity() {
         customCard = card {}
         footer(R.string.custom_lists_footer)
 
-        // ブロックしているドメイン数を出すために読み込んでおく (読み込み済みならすぐ終わる)
         val app = applicationContext
-        countedSeq = UpdateJobs.status(app, UpdateJobs.Kind.BLOCKLIST).seq
-        thread {
-            BlockList.load(app)
-            runOnUiThread { if (!isDestroyed) refresh() }
-        }
+        countedSeq = Core.jobsStatus(app, UpdateJobs.Kind.BLOCKLIST).seq
         loadCounts()
     }
 
     override fun refresh() {
-        domainsRow.value = getString(R.string.blocklist_value, numberFormat.format(BlockList.size))
+        // ドメイン数は、本体のプロセスから受け取るまで「–」
+        domainsRow.value = domainCount?.let { getString(R.string.blocklist_value, numberFormat.format(it)) } ?: "–"
         val checkedAt = Prefs.blocklistCheckedAt(this)
         checkedRow.value = if (checkedAt == 0L) getString(R.string.last_checked_never) else dateFormat.format(Date(checkedAt))
         val sources = BlockListUpdater.sources(this)
@@ -111,17 +117,25 @@ class BlocklistsActivity : SettingsPageActivity() {
     override fun onStart() {
         super.onStart()
         // 今すぐ更新・足したリストのダウンロードの進み具合を見る (閉じている間に終わった分も、ここで反映する)
-        UpdateJobs.addListener(jobListener)
-        jobListener()
+        jobWatcher = Core.watchJobs(this) { onUpdateStatus() }
+        onUpdateStatus()
     }
 
     override fun onStop() {
-        UpdateJobs.removeListener(jobListener)
+        jobWatcher?.let { Core.stopWatchingJobs(this, it) }
+        jobWatcher = null
         super.onStop()
     }
 
+    override fun onDestroy() {
+        // 送りかけの選択の変更は送り終えてから、スレッドを終える
+        selectionExecutor.shutdown()
+        super.onDestroy()
+    }
+
     /** 「今すぐ更新」の進み具合を表示する。終わったら件数を数え直し、このタップで始めた更新なら結果を知らせる。 */
-    private fun onUpdateStatus(status: UpdateJobs.Status) {
+    private fun onUpdateStatus() {
+        val status = Core.jobsStatus(this, UpdateJobs.Kind.BLOCKLIST)
         downloading = status.phase != UpdateJobs.Phase.IDLE
         updateRow.busy = downloading
         updateRow.title = getString(
@@ -154,10 +168,17 @@ class BlocklistsActivity : SettingsPageActivity() {
             val all = BlockListUpdater.BUILT_IN + Prefs.customSourceUrls(app).map { BlockListUpdater.custom(it) }
             val result = all.associate { it.id to BlockListUpdater.ruleCount(app, it) }
             val fileNames = all.filter { it.isFile }.associate { it.id to BlockListUpdater.displayName(app, it) }
+            // 本体が読み込んでいなければ、ここで読み込む (少し時間がかかる)。本体のプロセスにつながらなければ「–」のまま
+            val size = try {
+                Core.blocklistSize(app)
+            } catch (e: IllegalStateException) {
+                null
+            }
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 counts = result
                 names = fileNames
+                domainCount = size
                 // 名前が分かったので、「使っているリスト」の説明も作り直す
                 refresh()
             }
@@ -217,13 +238,20 @@ class BlocklistsActivity : SettingsPageActivity() {
         }
     }
 
-    /** 選択を変えたら、外したリストはすぐ使わなくし、足したリストはダウンロードする。 */
+    /**
+     * 選択を変えたら、外したリストはすぐ使わなくし、足したリストはダウンロードする。
+     * 本体は更新が終わるまで待つことがある (BlockListUpdater の排他) ので、続けて切り替えても 1 本のスレッドで順に送る
+     * (切り替えるたびにスレッドを作ると、本体の binder のスレッドを使い切り、画面からの呼び出しが止まる)。
+     */
     private fun selectionChanged() {
         val app = applicationContext
-        thread {
-            BlockListUpdater.applySelection(app)
-            BlockListUpdater.updateFiles(app) // 端末のファイルは通信が要らないので、すぐ読む
-            if (BlockListUpdater.hasMissing(app)) UpdateJobs.runNow(app, UpdateJobs.Kind.BLOCKLIST)
+        selectionExecutor.execute {
+            try {
+                Core.blocklistSelectionChanged(app)
+            } catch (e: IllegalStateException) {
+                // 本体のプロセスに続けてつながらなかった (ipc/Core)。本体が次に起動したときに、選択どおりに読み込む
+                return@execute
+            }
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 refresh()

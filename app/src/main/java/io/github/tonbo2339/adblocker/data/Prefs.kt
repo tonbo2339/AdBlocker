@@ -1,12 +1,16 @@
 package io.github.tonbo2339.adblocker.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import androidx.core.content.edit
+import io.github.tonbo2339.adblocker.Proc
 import io.github.tonbo2339.adblocker.block.BlockListSource
 import io.github.tonbo2339.adblocker.dns.CustomDns
 import io.github.tonbo2339.adblocker.dns.EncryptedDns
 import io.github.tonbo2339.adblocker.dns.EncryptedDnsMode
+import io.github.tonbo2339.adblocker.ipc.Core
+import io.github.tonbo2339.adblocker.ipc.CoreApi
 import io.github.tonbo2339.adblocker.log.DebugLog
 import io.github.tonbo2339.adblocker.log.QueryLog
 import io.github.tonbo2339.adblocker.log.QueryLogFiles
@@ -71,6 +75,7 @@ object Prefs {
     fun isEnabled(context: Context): Boolean = state(context).getBoolean(KEY_ENABLED, false)
 
     fun setEnabled(context: Context, enabled: Boolean) {
+        if (!Proc.isMain(context)) return Core.prefsSetter(context, CoreApi.SET_ENABLED, enabled)
         val prefs = state(context)
         if (prefs.getBoolean(KEY_ENABLED, false) == enabled) return
         prefs.edit { putBoolean(KEY_ENABLED, enabled) }
@@ -98,6 +103,7 @@ object Prefs {
     fun queryLogEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_QUERY_LOG, true)
 
     fun setQueryLogEnabled(context: Context, enabled: Boolean) {
+        if (!Proc.isMain(context)) return Core.prefsSetter(context, CoreApi.SET_QUERY_LOG, enabled)
         prefs(context).edit { putBoolean(KEY_QUERY_LOG, enabled) }
         QueryLog.enabled = enabled
         // オフにしたら、ファイルに残したログも消す (オンに戻したら、選んである期間で残し始める)
@@ -215,6 +221,7 @@ object Prefs {
         prefs(context).getInt(KEY_LOG_RETENTION_DAYS, 0).takeIf { it in LOG_RETENTION_CHOICES } ?: 0
 
     fun setLogRetentionDays(context: Context, days: Int) {
+        if (!Proc.isMain(context)) return Core.prefsSetter(context, CoreApi.SET_LOG_RETENTION, days)
         prefs(context).edit { putInt(KEY_LOG_RETENTION_DAYS, days) }
         if (queryLogEnabled(context)) QueryLogFiles.configure(context, days)
     }
@@ -263,6 +270,7 @@ object Prefs {
     fun developerMode(context: Context): Boolean = state(context).getBoolean(KEY_DEVELOPER_MODE, false)
 
     fun setDeveloperMode(context: Context, enabled: Boolean) {
+        if (!Proc.isMain(context)) return Core.prefsSetter(context, CoreApi.SET_DEVELOPER_MODE, enabled)
         state(context).edit { putBoolean(KEY_DEVELOPER_MODE, enabled) }
         if (!enabled) setDebugLog(context, false)
     }
@@ -271,6 +279,7 @@ object Prefs {
     fun debugLog(context: Context): Boolean = developerMode(context) && state(context).getBoolean(KEY_DEBUG_LOG, false)
 
     fun setDebugLog(context: Context, enabled: Boolean) {
+        if (!Proc.isMain(context)) return Core.prefsSetter(context, CoreApi.SET_DEBUG_LOG, enabled)
         state(context).edit { putBoolean(KEY_DEBUG_LOG, enabled) }
         DebugLog.configure(context, debugLog(context))
     }
@@ -292,15 +301,20 @@ object Prefs {
         }
     }
 
-    private fun prefs(context: Context) =
-        context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = store(context, NAME)
 
     /**
      * 端末ごとの一時的な状態 (ON/OFF、通知の許可を尋ねたか、ETag など)。
      * 別の端末に復元されると食い違うので、バックアップの対象から外している (res/xml/backup_rules.xml)。
      */
-    private fun state(context: Context) =
-        context.getSharedPreferences(STATE_NAME, Context.MODE_PRIVATE)
+    private fun state(context: Context) = store(context, STATE_NAME)
+
+    /** 画面のプロセスから読み書きしてよい保存先 (CoreHandlers が確かめる)。 */
+    internal val SHARED_STORES = setOf(NAME, STATE_NAME)
+
+    /** 本体のプロセスではファイルそのもの、画面のプロセスでは本体に読み書きを送るもの (RemotePrefs)。 */
+    private fun store(context: Context, name: String): SharedPreferences =
+        if (Proc.isMain(context)) context.getSharedPreferences(name, Context.MODE_PRIVATE) else RemotePrefs(context.applicationContext, name)
 
     /** v0.1 までは状態も settings に入れていたので、state に移す。 */
     fun migrate(context: Context) {

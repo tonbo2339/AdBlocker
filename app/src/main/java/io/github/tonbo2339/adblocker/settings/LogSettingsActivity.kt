@@ -10,11 +10,8 @@ import androidx.core.view.isVisible
 import androidx.appcompat.app.AlertDialog
 import io.github.tonbo2339.adblocker.R
 import io.github.tonbo2339.adblocker.data.Prefs
-import io.github.tonbo2339.adblocker.log.QueryLog
-import io.github.tonbo2339.adblocker.log.QueryLogFiles
+import io.github.tonbo2339.adblocker.ipc.Core
 import io.github.tonbo2339.adblocker.log.logPeriodText
-import java.io.IOException
-import kotlin.concurrent.thread
 
 /** ログ: 問い合わせのログのオン / オフ、残す期間、書き出し。 */
 class LogSettingsActivity : SettingsPageActivity() {
@@ -84,7 +81,7 @@ class LogSettingsActivity : SettingsPageActivity() {
     private fun confirmDelete(days: Int, onCancel: () -> Unit = {}, onConfirm: () -> Unit) {
         val current = Prefs.logRetentionDays(this)
         val shrinks = current > 0 && (days == 0 || days < current)
-        if (!shrinks || !QueryLogFiles.hasSavedLog()) {
+        if (!shrinks || !Core.logHasSaved(this)) {
             onConfirm()
             return
         }
@@ -100,16 +97,9 @@ class LogSettingsActivity : SettingsPageActivity() {
     private fun exportTo(uri: Uri) {
         val app = applicationContext
         exportRow.busy = true
-        thread {
-            val ok = try {
-                app.contentResolver.openOutputStream(uri, "wt")?.use { QueryLogFiles.exportCsv(it, QueryLog.snapshot()) } != null
-            } catch (e: IOException) {
-                false
-            }
-            runOnUiThread {
-                if (!isDestroyed) exportRow.busy = false
-                Toast.makeText(app, if (ok) R.string.export_log_done else R.string.export_failed, Toast.LENGTH_SHORT).show()
-            }
+        transferFile(uri, "wt", Core::logExport) { ok ->
+            if (!isDestroyed) exportRow.busy = false
+            Toast.makeText(app, if (ok) R.string.export_log_done else R.string.export_failed, Toast.LENGTH_SHORT).show()
         }
     }
 }

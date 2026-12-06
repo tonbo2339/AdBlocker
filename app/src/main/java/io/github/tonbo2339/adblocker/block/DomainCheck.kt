@@ -9,33 +9,48 @@ import io.github.tonbo2339.adblocker.vpn.WifiNetworks
  * 「このドメインはなぜブロックされる (されない) のか」を調べる。
  * 問い合わせのたびには使わない。調べるときだけ、ダウンロードしたリストのファイルを読み直して当たる行を探す
  * (リストごとの集合を常に持つと、メモリが増えるため)。ファイルを読むのでメインスレッドで呼ばない。
+ * 本体のメモリの状態で決まる部分 (live) は本体のプロセスで調べ、ファイルを読む部分 (check) は画面のプロセスで行う
+ * (読むときに増えるメモリを、VPN のプロセスに残さないため)。
  */
 object DomainCheck {
     /** リストの 1 行が当たった。domain は当たったドメイン (調べた名前そのものか、その親)。 */
     class Hit(val source: String, val domain: String, val allow: Boolean)
 
-    class Result(
-        val name: String,
+    /** 本体のプロセスの今の状態から決まる部分。 */
+    class Live(
         /** 実際に今ブロックされるか (一時停止や Wi-Fi の設定も含めた結果)。 */
         val blocked: Boolean,
         val paused: Boolean,
         val wifiUnblocked: Boolean,
         val userRule: Pair<UserRules.Kind, String>?,
+    )
+
+    class Result(
+        val name: String,
+        val live: Live,
         /** どのリストでも止めないドメインに当たったとき、そのドメイン。 */
         val builtinAllowed: String?,
         val hits: List<Hit>,
+    ) {
+        val blocked: Boolean get() = live.blocked
+    }
+
+    /** 本体のプロセスで呼ぶ (ブロックリストを読み込んであること)。 */
+    fun live(name: String) = Live(
+        blocked = Filter.decide(name).blocked,
+        paused = Pause.isPaused(),
+        wifiUnblocked = WifiNetworks.isUnblocked(),
+        userRule = UserRules.ruleOwner(name),
     )
 
-    fun check(context: Context, name: String): Result {
+    /** live に、リストのファイルで当たる行を足す。どのプロセスで呼んでもよい。 */
+    fun check(context: Context, name: String, live: Live): Result {
         val candidates = UserRules.selfAndParents(name).toSet()
         val hits = mutableListOf<Hit>()
         eachList(context) { source, lines -> hits += scan(lines, candidates, source) }
         return Result(
             name = name,
-            blocked = Filter.decide(name).blocked,
-            paused = Pause.isPaused(),
-            wifiUnblocked = WifiNetworks.isUnblocked(),
-            userRule = UserRules.ruleOwner(name),
+            live = live,
             builtinAllowed = candidates.firstOrNull { it in BlockList.ALWAYS_ALLOWED },
             hits = hits,
         )

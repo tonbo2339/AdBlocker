@@ -13,6 +13,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.text.format.DateFormat
 import android.text.format.DateUtils
+import android.util.Log
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
@@ -28,33 +29,27 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.appcompat.app.AlertDialog
 import io.github.tonbo2339.adblocker.R
-import io.github.tonbo2339.adblocker.block.BlockList
 import io.github.tonbo2339.adblocker.block.ListBreakdown
 import io.github.tonbo2339.adblocker.data.Prefs
-import io.github.tonbo2339.adblocker.data.StatsStore
 import io.github.tonbo2339.adblocker.databinding.ActivityMainBinding
 import io.github.tonbo2339.adblocker.databinding.ItemValueRowBinding
-import io.github.tonbo2339.adblocker.log.QueryLog
-import io.github.tonbo2339.adblocker.log.SessionStats
+import io.github.tonbo2339.adblocker.ipc.Core
+import io.github.tonbo2339.adblocker.ipc.CoreCodec
 import io.github.tonbo2339.adblocker.settings.SettingsActivity
 import io.github.tonbo2339.adblocker.settings.openSystemSettings
+import io.github.tonbo2339.adblocker.surface.UiIntents
 import io.github.tonbo2339.adblocker.vpn.AdBlockVpnService
 import io.github.tonbo2339.adblocker.vpn.AppLabels
-import io.github.tonbo2339.adblocker.vpn.Pause
 import io.github.tonbo2339.adblocker.vpn.PrivateDnsMonitor
-import io.github.tonbo2339.adblocker.vpn.WifiNetworks
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.concurrent.thread
 
 class MainActivity : AppCompatActivity() {
 
     companion object {
-        /** 「新しいバージョンがあります」の通知から開いたときのアクション。 */
-        const val ACTION_INSTALL_UPDATE = "io.github.tonbo2339.adblocker.INSTALL_UPDATE"
-
+        private const val TAG = "MainActivity"
         private const val KEY_TAB = "tab"
         private const val TOP_DOMAINS = 10
         private val PAUSE_CHOICES = listOf(
@@ -95,7 +90,12 @@ class MainActivity : AppCompatActivity() {
 
     private val refresher = object : Runnable {
         override fun run() {
-            refreshCurrentTab()
+            try {
+                refreshCurrentTab()
+            } catch (e: IllegalStateException) {
+                // 本体のプロセスに続けてつながらなかった等 (ipc/Core)。この回は飛ばし、次の回にやり直す (ここで落ちると、開き直しても毎秒落ちる)
+                Log.w(TAG, "refresh skipped", e)
+            }
             handler.postDelayed(this, 1000)
         }
     }
@@ -103,7 +103,7 @@ class MainActivity : AppCompatActivity() {
     private val vpnPermission =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (result.resultCode == RESULT_OK) {
-                AdBlockVpnService.start(this)
+                Core.vpnStart(this)
             } else {
                 Prefs.setEnabled(this, false)
                 Toast.makeText(this, R.string.vpn_denied, Toast.LENGTH_LONG).show()
@@ -142,9 +142,6 @@ class MainActivity : AppCompatActivity() {
             Prefs.setNotificationPermissionAsked(this)
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-
-        // ログの「許可する / ブロックする」の判断にブロックリストを使うので先に読み込んでおく
-        thread { BlockList.load(applicationContext) }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -159,7 +156,7 @@ class MainActivity : AppCompatActivity() {
 
     /** 「新しいバージョンがあります」の通知から開かれたら、設定画面で更新を確認する。 */
     private fun handleIntent(intent: Intent?) {
-        if (intent?.action != ACTION_INSTALL_UPDATE) return
+        if (intent?.action != UiIntents.ACTION_INSTALL_UPDATE) return
         intent.action = null // 画面の回転などで作り直されたときに繰り返さない
         startActivity(SettingsActivity.intent(this, checkUpdate = true))
     }
@@ -189,9 +186,10 @@ class MainActivity : AppCompatActivity() {
 
     /** ON のはずなのに動いていない (プロセスが終了させられた等) ときは開き直したついでに再開する。 */
     private fun resumeIfNeeded() {
-        if (!Prefs.isEnabled(this) || AdBlockVpnService.state != AdBlockVpnService.State.STOPPED) return
+        val status = Core.status(this)
+        if (!status.enabled || status.state != AdBlockVpnService.State.STOPPED) return
         if (VpnService.prepare(this) == null) {
-            AdBlockVpnService.start(this)
+            Core.vpnStart(this)
         } else {
             Prefs.setEnabled(this, false)
         }
@@ -292,12 +290,12 @@ class MainActivity : AppCompatActivity() {
         home.vpnSwitch.setOnCheckedChangeListener { _, checked ->
             if (syncingSwitch) return@setOnCheckedChangeListener
             Prefs.setEnabled(this, checked)
-            if (checked) startVpn() else AdBlockVpnService.stop(this)
+            if (checked) startVpn() else Core.vpnStop(this)
             updateHome()
         }
         home.pauseRow.setOnClickListener {
-            if (Pause.isPaused()) {
-                Pause.resume(this)
+            if (Core.status(this).paused()) {
+                Core.pauseResume(this)
                 updateHome()
             } else {
                 choosePauseDuration()
@@ -313,7 +311,7 @@ class MainActivity : AppCompatActivity() {
         if (consent != null) {
             vpnPermission.launch(consent)
         } else {
-            AdBlockVpnService.start(this)
+            Core.vpnStart(this)
         }
     }
 
@@ -321,7 +319,7 @@ class MainActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle(R.string.pause_title)
             .setItems(PAUSE_CHOICES.map { getString(it.first) }.toTypedArray()) { _, which ->
-                Pause.start(this, PAUSE_CHOICES[which].second)
+                Core.pauseStart(this, PAUSE_CHOICES[which].second)
                 updateHome()
             }
             .setNegativeButton(R.string.action_cancel, null)
@@ -330,8 +328,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateHome() {
         val home = binding.home
-        val enabled = Prefs.isEnabled(this)
-        val paused = enabled && Pause.isPaused()
+        val status = Core.status(this)
+        val enabled = status.enabled
+        val paused = status.paused()
         syncingSwitch = true
         home.vpnSwitch.isChecked = enabled
         syncingSwitch = false
@@ -342,13 +341,13 @@ class MainActivity : AppCompatActivity() {
             )
             paused -> StatusLook(
                 R.string.status_paused,
-                getString(R.string.status_detail_paused, DateFormat.getTimeFormat(this).format(Date(Pause.resumesAt))),
+                getString(R.string.status_detail_paused, DateFormat.getTimeFormat(this).format(Date(status.pausedUntil))),
                 R.color.sys_orange, R.drawable.ic_shield_status,
             )
-            AdBlockVpnService.isRunning && WifiNetworks.isUnblocked() -> StatusLook(
+            status.running && status.wifiUnblocked -> StatusLook(
                 R.string.status_wifi_unblocked, getString(R.string.status_detail_wifi_unblocked), R.color.sys_orange, R.drawable.ic_shield_status,
             )
-            AdBlockVpnService.isRunning -> StatusLook(
+            status.running -> StatusLook(
                 R.string.status_on, getString(R.string.status_detail_on), R.color.sys_green, R.drawable.ic_shield_status,
             )
             else -> StatusLook(
@@ -374,12 +373,11 @@ class MainActivity : AppCompatActivity() {
             home.pauseIcon.backgroundTintList =
                 ColorStateList.valueOf(getColor(if (paused) R.color.sys_green else R.color.sys_orange))
         }
-        val remaining = if (paused) DateUtils.formatElapsedTime((Pause.remaining() + 999) / 1000) else ""
+        val remaining = if (paused) DateUtils.formatElapsedTime((status.remaining() + 999) / 1000) else ""
         if (home.pauseValue.text.toString() != remaining) home.pauseValue.text = remaining
 
-        val today = StatsStore.today(this)
-        home.blockedCount.text = numberFormat.format(today.blocked)
-        home.queryCount.text = numberFormat.format(today.queries)
+        home.blockedCount.text = numberFormat.format(status.todayBlocked)
+        home.queryCount.text = numberFormat.format(status.todayQueries)
     }
 
     private fun updatePrivateDnsCard() {
@@ -396,8 +394,8 @@ class MainActivity : AppCompatActivity() {
                 .setTitle(R.string.stats_reset_title)
                 .setMessage(R.string.stats_reset_message)
                 .setPositiveButton(R.string.action_reset) { _, _ ->
-                    StatsStore.clear(this)
-                    SessionStats.reset()
+                    Core.statsReset(this)
+                    ListBreakdown.clear()
                     updateStats()
                 }
                 .setNegativeButton(R.string.action_cancel, null)
@@ -410,7 +408,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateStats() {
         val stats = binding.stats
-        val week = StatsStore.days(this, 7)
+        // 本体のプロセスから 1 回で受け取る (リスト別だけは、この画面のプロセスで別のスレッドで数える。updateByList)
+        val data = Core.stats(this, TOP_DOMAINS)
+        val week = data.week
         val today = week.last()
         stats.todayBlocked.text = numberFormat.format(today.blocked)
         stats.todayQueries.text = numberFormat.format(today.queries)
@@ -423,20 +423,20 @@ class MainActivity : AppCompatActivity() {
             numberFormat.format(week.sumOf { it.queries }),
         )
 
-        val totals = StatsStore.totals(this)
+        val totals = data.totals
         stats.totalBlocked.text = numberFormat.format(totals.blocked)
         stats.totalQueries.text = numberFormat.format(totals.queries)
         stats.totalSince.text = if (totals.since == 0L) "–" else dateFormat.format(Date(totals.since))
 
-        updateTopDomains()
-        updateByList()
-        updateLatency()
+        updateTopDomains(data)
+        updateByList(data)
+        updateLatency(data)
     }
 
     /** 応答時間 (今回)。数字を入れるだけなので、1 秒ごとに更新してよい。 */
-    private fun updateLatency() {
+    private fun updateLatency(data: CoreCodec.Stats) {
         val stats = binding.stats
-        val latency = SessionStats.latency()
+        val latency = data.latency
         val none = "–"
         stats.latencyAverage.text = if (latency.forwarded > 0) getString(R.string.stat_ms, numberFormat.format(latency.averageMs)) else none
         stats.latencySlowest.text = if (latency.forwarded > 0) getString(R.string.stat_ms, numberFormat.format(latency.slowestMs)) else none
@@ -447,25 +447,30 @@ class MainActivity : AppCompatActivity() {
     /** リスト別の表示中の内容 (変わったときだけ作り直す)。 */
     private var shownByList: Pair<List<Pair<String, Int>>, Boolean>? = null
 
-    /** リスト別。数え直しはファイルを読むので別のスレッドで行い、終わったら表示を差し替える。 */
-    private fun updateByList() {
-        ListBreakdown.refreshIfStale(this) { runOnUiThread { if (!isDestroyed) showByList() } }
-        showByList()
+    /**
+     * リスト別。ブロックの数が変わっていれば、別のスレッドで数え直す (リストのファイルを読むので、VPN のプロセスではなくここで数える)。
+     * 数え終わったら表示し直す。数えている間は、前の結果を出しておく。
+     */
+    private fun updateByList(data: CoreCodec.Stats) {
+        val app = applicationContext
+        ListBreakdown.refreshIfStale(app, data.blockedVersion, { Core.blockedCounts(app) }) {
+            runOnUiThread { if (!isDestroyed) showByList(data.logEnabled) }
+        }
+        showByList(data.logEnabled)
     }
 
-    private fun showByList() {
+    private fun showByList(logEnabled: Boolean) {
         val rows = ListBreakdown.rows.map { it.source to it.blocked }
-        val enabled = QueryLog.enabled
-        val shown = rows to enabled
+        val shown = rows to logEnabled
         if (shown == shownByList) return
         shownByList = shown
-        fillTopCard(binding.stats.byList, rows, enabled, { it }, null)
+        fillTopCard(binding.stats.byList, rows, logEnabled, { it }, null)
     }
 
-    private fun updateTopDomains() {
-        val domains = SessionStats.top(TOP_DOMAINS)
-        val apps = SessionStats.topApps(TOP_DOMAINS)
-        val enabled = QueryLog.enabled
+    private fun updateTopDomains(data: CoreCodec.Stats) {
+        val domains = data.top
+        val apps = data.topApps
+        val enabled = data.logEnabled
         val shown = Triple(domains, apps, enabled)
         if (shown == shownTop) return
         shownTop = shown

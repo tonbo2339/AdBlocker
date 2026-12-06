@@ -215,8 +215,9 @@ Source files are in `app/src/main/java/io/github/tonbo2339/adblocker/`, split in
 | File | Contents |
 |---|---|
 | `AdBlockerApp.kt` | Setup when the app starts |
+| `Proc.kt` / `ipc/` / `surface/UiIntents.kt` | The screens run in their own process (`:ui`), so their memory does not stay in the always-running VPN process: which process is running / how the screens talk to the VPN process (`Core` → `CoreProvider` → `CoreHandlers`) / opening the screens from notifications and the tile |
 | `surface/Notifications.kt` / `data/Prefs.kt` | Notifications / saved settings |
-| `log/DebugLog.kt` / `dns/DnsDebugStats.kt` / `settings/DeveloperSettingsActivity.kt` | Debug log for troubleshooting / its DNS counts and failures / developer settings (tap the version 5 times in "Settings → Updates"). Domain names and Wi-Fi names are not recorded |
+| `log/DebugLog.kt` / `log/Diagnostics.kt` / `dns/DnsDebugStats.kt` / `settings/DeveloperSettingsActivity.kt` | Debug log for troubleshooting / the app state written at its start / its DNS counts and failures / developer settings (tap the version 5 times in "Settings → Updates"). Domain names and Wi-Fi names are not recorded |
 
 ## License
 

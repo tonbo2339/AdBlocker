@@ -23,7 +23,7 @@ import io.github.tonbo2339.adblocker.R
 import io.github.tonbo2339.adblocker.data.Prefs
 import io.github.tonbo2339.adblocker.databinding.ActivityAppListBinding
 import io.github.tonbo2339.adblocker.databinding.ItemAppBinding
-import io.github.tonbo2339.adblocker.vpn.AdBlockVpnService
+import io.github.tonbo2339.adblocker.ipc.Core
 import java.text.Collator
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
@@ -77,7 +77,7 @@ class AppListActivity : AppCompatActivity() {
         Prefs.setExcluded(this, excluded)
         savedExcluded = excluded.toSet()
         // 動作中・開始中なら VPN を作り直して新しい例外設定を反映する (開始中に変えた分も取りこぼさない)
-        if (AdBlockVpnService.rebuildIfActive(this)) {
+        if (Core.vpnRebuild(this)) {
             Toast.makeText(this, R.string.exclusions_applied, Toast.LENGTH_SHORT).show()
         }
     }
