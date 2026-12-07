@@ -109,7 +109,7 @@
     <string name="action_reset">リセット</string>
     <string name="action_block">ブロックする</string>
     <string name="action_allow">許可する</string>
-    <string name="action_remove_rule">%1$s のブロック・許可をやめる</string>
+    <string name="action_remove_rule">%1$s のルールを削除</string>
     <string name="action_copy">コピー</string>
     <string name="copied">コピーしました</string>
 

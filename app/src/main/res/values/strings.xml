@@ -110,7 +110,7 @@
     <string name="action_reset">Reset</string>
     <string name="action_block">Block</string>
     <string name="action_allow">Allow</string>
-    <string name="action_remove_rule">Stop Blocking / Allowing %1$s</string>
+    <string name="action_remove_rule">Delete Rule for %1$s</string>
     <string name="action_copy">Copy</string>
     <string name="copied">Copied</string>
 
