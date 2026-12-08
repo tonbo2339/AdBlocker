@@ -25,7 +25,7 @@ Once installed, the app checks for new versions and updates itself.
 
 1. Open the app (on Android 13 and later, it asks for the notification permission the first time)
 2. Turn on the "Ad Blocking" switch on the Home tab, and allow the VPN connection request that Android shows
-3. When the status shows "Protected", ad blocking is running. Settings open from the button at the top right
+3. When the status shows "Protected", ad blocking is running. You can open Settings from the button at the top right
 
 ## Features
 
@@ -101,7 +101,7 @@ Android may refuse START from the background. In that case a notification asks y
 - **Ads aren't blocked**: If Home shows a "Private DNS" warning, set Private DNS to "Automatic" or "Off" in the phone's settings. If only a certain app or browser gets through, turn on "Block Apps' Own DNS" in "Settings → DNS", or turn off secure DNS in the browser.
 - **A site or app stopped working**: Tap the blocked domain on the Log tab and choose "Allow". To leave a whole app out, choose it in "Settings → Excluded Apps". If HaGeZi Pro++ is on, turning it off may fix it.
 - **Blocking stops on its own**: Using another VPN app turns AdBlocker off. To have blocking restart automatically even if the app is closed, turn on "Always-on VPN" on the phone from "Settings → Set Up Always-on VPN".
-- **Company sites or the router's settings page don't open**: While Encrypted DNS is on, names that only work inside that network may not open. Turn Encrypted DNS off in "Settings → DNS".
+- **Company sites or the router's settings page don't open**: While Encrypted DNS is on, addresses that only work inside that network may not be reachable. Turn Encrypted DNS off in "Settings → DNS".
 - **Getting a log to look into a problem**: Tap "Version" 5 times in "Settings → Updates" to show "Developer" in Settings, where you can record and export a debug log (domain names and Wi-Fi names are not recorded).
 
 ## Privacy
@@ -122,7 +122,7 @@ Android may refuse START from the background. In that case a notification asks y
 
 - Lists can be turned on or off in "Settings → Blocklists". You can also add a list in hosts, domain, `*.domain` or Adblock format by its https URL, or from a file on the phone. From Adblock-format lists only the domain rules are used; rules that hide parts of a page (such as `example.com##.ad`) are ignored.
 - Lists are fetched once a day (or with "Update Now" in the app). Nothing is downloaded if the ETag hasn't changed.
-- Each source is stored separately, and if a source can't be fetched, its previous copy keeps being used. A built-in list with fewer than 1,000 rules is treated as broken and isn't used.
+- Each source is stored separately, and if a source can't be fetched, its previous copy continues to be used. A built-in list with fewer than 1,000 rules is treated as broken and isn't used.
 - Allow rules (`@@||domain^`) are supported.
 - Until the first download finishes, the StevenBlack hosts list bundled with the app (`app/src/main/assets/blocklist.txt`) is used (only while StevenBlack hosts is turned on).
 
@@ -168,7 +168,7 @@ Source files are in `app/src/main/java/io/github/tonbo2339/adblocker/`, split in
 | `vpn/AdBlockVpnService.kt` / `vpn/TunLoop.kt` / `vpn/QueryHandler.kt` | The VPN itself / reading lookups from the tun / handling one lookup (deciding what to block, cache, forwarding, recording statistics and the log) |
 | `vpn/DnsForwarder.kt` / `vpn/VpnConstants.kt` | Forwarding to upstream DNS (encrypted DNS, then plain DNS, then TCP) / VPN constants |
 | `dns/Packets.kt` / `dns/Dns.kt` / `dns/DnsCache.kt` | Parsing and building IPv4 / IPv6 packets and DNS messages / caching answers |
-| `block/Filter.kt` / `block/UserRules.kt` / `vpn/Pause.kt` | Deciding each lookup (pause, Wi-Fi without blocking, your blocked / allowed domains, blocklist) |
+| `block/Filter.kt` / `block/UserRules.kt` / `vpn/Pause.kt` | Filtering each lookup (pause, Wi-Fi without blocking, your blocked / allowed domains, blocklist) |
 | `block/BlockList.kt` / `block/DomainSet.kt` / `block/RuleParser.kt` / `block/RuleText.kt` | Loading and matching the blocklist (parent domains and allow rules) / parsing one line in hosts / domain / Adblock format / rules as text |
 | `block/DomainCheck.kt` | Finding out why a domain is (or isn't) blocked |
 | `dns/UpstreamDns.kt` / `dns/TcpDns.kt` | Choosing upstream DNS servers (the network's DNS first, public DNS as backup) / retrying over TCP |
