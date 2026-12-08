@@ -100,3 +100,10 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
 }
+
+// ファジング (src/test/.../fuzz) の長さと種を、-Pfuzz.seconds=600 -Pfuzz.seed=<種> でテストに渡す (既定は 1 対象 1 秒・種は固定)
+tasks.withType<Test>().configureEach {
+    listOf("fuzz.seconds", "fuzz.seed", "fuzz.slowMs").forEach { key ->
+        providers.gradleProperty(key).orNull?.let { systemProperty(key, it) }
+    }
+}
