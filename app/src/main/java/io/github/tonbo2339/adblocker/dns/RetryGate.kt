@@ -1,6 +1,7 @@
 package io.github.tonbo2339.adblocker.dns
 
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * つながらなかった転送先を、いつ・誰がもう一度試すかを決める (通信はしない。テストしやすいよう分けてある)。
@@ -52,4 +53,36 @@ internal class RetryGate(
 
     private fun waitMs(previousFailures: Int): Long =
         if (previousFailures >= 20) maxWaitMs else minOf(firstWaitMs shl previousFailures, maxWaitMs)
+}
+
+/**
+ * 答えの無い (タイムアウトした) 問い合わせが limit 回続いたら、つながらないのと同じに扱う、を決める (テストしやすいよう分けてある)。
+ * 数えるのは、待っている間にほかの問い合わせの答えが 1 つも届かなかったものだけ。届いていれば相手は答えていて、遅いのはその名前だけ
+ * (1 つのアプリが、答えの遅い名前を続けて問い合わせるだけで、全部のアプリの暗号化 DNS を通常の DNS に戻せないように)。
+ * 握手はできるのに答えを返さない相手では、答えが 1 つも届かないので、今までどおり limit 回で止まる。
+ */
+internal class NoAnswerStreak(private val limit: Int, private val now: () -> Long = System::nanoTime) {
+
+    /** 最後に答えが届いた時刻 (now() の値)。 */
+    @Volatile
+    private var lastAnswerAt = now()
+
+    /** 続けて数えた数 (答えが届いたら 0)。 */
+    private val inARow = AtomicInteger()
+
+    /** 問い合わせを送る時刻。timedOut に渡す。 */
+    fun mark(): Long = now()
+
+    fun answered() {
+        lastAnswerAt = now()
+        inARow.set(0)
+    }
+
+    /** sentAt (mark() の値) に送った問い合わせがタイムアウトした。つながらない扱いにするなら true (数え直す)。 */
+    fun timedOut(sentAt: Long): Boolean {
+        if (lastAnswerAt - sentAt > 0) return false // 待っている間に、ほかの答えが届いた
+        if (inARow.incrementAndGet() < limit) return false
+        inARow.set(0)
+        return true
+    }
 }

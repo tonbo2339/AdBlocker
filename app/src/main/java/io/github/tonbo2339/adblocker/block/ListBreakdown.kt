@@ -87,10 +87,23 @@ object ListBreakdown {
         return totals.filter { it.value > 0 }.map { Row(it.key, it.value) }.sortedByDescending { it.blocked }
     }
 
+    /**
+     * index() に残す親の名前の文字数の合計の上限。ふつうは数千件でも数十万文字。
+     * ラベルの多い長い名前では、親の名前の文字数が名前の長さの 2 乗で増え、画面のプロセスのメモリを使い切るので、
+     * 超えたら残りの名前は数えない (内訳が少なめに出るだけ)。
+     */
+    internal const val MAX_INDEX_CHARS = 4_000_000
+
     /** リストの行に書かれうるドメイン (問い合わせた名前そのものと、その親) → それで止まる問い合わせ名、を引けるようにする。 */
     internal fun index(counts: Map<String, Int>): Map<String, List<String>> {
         val byListed = HashMap<String, MutableList<String>>()
-        for (name in counts.keys) for (listed in UserRules.selfAndParents(name)) byListed.getOrPut(listed) { mutableListOf() } += name
+        var chars = 0L
+        for (name in counts.keys) {
+            if (chars > MAX_INDEX_CHARS) break
+            for (listed in UserRules.selfAndParents(name)) {
+                byListed.getOrPut(listed) { chars += listed.length; mutableListOf() } += name
+            }
+        }
         return byListed
     }
 

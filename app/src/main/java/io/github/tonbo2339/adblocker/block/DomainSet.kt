@@ -12,18 +12,21 @@ class DomainSet private constructor(private val hashes: LongArray) {
     operator fun contains(domain: String): Boolean =
         hashes.isNotEmpty() && hashes.binarySearch(hash(domain, 0, domain.length)) >= 0
 
-    /** name そのものか、その親ドメイン (ads.example.com なら example.com, com) のどれかを含むか。 */
+    /**
+     * name そのものか、その親ドメイン (ads.example.com なら example.com) のどれかを含むか。
+     * ラベルが 1 つだけの名前 (com などの TLD) は比べない。リストにはラベル 2 つ以上の名前しか入らない (RuleParser.isDomain) ので、
+     * 当たるのはハッシュが偶然 (または細工されて) 同じになった行だけで、そうなると TLD 全体をブロック・許可してしまうため。
+     */
     fun matchesSelfOrParent(name: String): Boolean {
         if (hashes.isEmpty()) return false
         val end = if (name.endsWith('.')) name.length - 1 else name.length
         var from = 0
-        while (from < end) {
-            if (hashes.binarySearch(hash(name, from, end)) >= 0) return true
+        while (true) {
             val dot = name.indexOf('.', from)
-            if (dot < 0 || dot >= end) return false
+            if (dot < 0 || dot >= end) return false // ここから先はラベル 1 つ
+            if (hashes.binarySearch(hash(name, from, end)) >= 0) return true
             from = dot + 1
         }
-        return false
     }
 
     class Builder {

@@ -16,7 +16,6 @@ import io.github.tonbo2339.adblocker.log.QueryLog
 import io.github.tonbo2339.adblocker.log.SessionStats
 import java.io.FileOutputStream
 import java.io.IOException
-import java.util.concurrent.ExecutorService
 
 /**
  * tun から読んだ DNS の問い合わせ 1 件の処理: 判定 (ブロック・キャッシュ・転送) と、答えを tun に書くこと、統計とログの記録。
@@ -35,7 +34,7 @@ internal class QueryHandler(
      */
     private fun ownerOf(query: DnsQuery): String? = if (QueryLog.enabled) apps.ownerOf(query) else null
 
-    fun handle(query: DnsQuery, out: FileOutputStream, executor: ExecutorService) {
+    fun handle(query: DnsQuery, out: FileOutputStream, pool: ForwardPool) {
         val question = Dns.parseQuestion(query.dns)
         if (question == null) {
             // 質問を読めない問い合わせ。黙って捨てるとアプリがタイムアウトまで待つので、FORMERR で知らせる (応答は無視)
@@ -49,7 +48,8 @@ internal class QueryHandler(
             writePacket(out, Packets.buildResponse(query, Dns.blocked(query.dns, question)))
             return
         }
-        // 覚えている答えがあれば、転送せずにすぐ返す (答えの中身による判定はルールが変わることがあるので毎回行う)
+        // 覚えている答えがあれば、転送せずにすぐ返す (答えの中身による判定はルールが変わることがあるので毎回行う)。
+        // ふつうでない問い合わせ (RD=0・EDNS Client Subnet 付きなど) は key が null で、キャッシュを使わない
         val key = Dns.cacheKey(query.dns, question)
         cache.get(query.dns, question, key)?.let { cached ->
             DnsDebugStats.cached()
@@ -59,7 +59,10 @@ internal class QueryHandler(
         }
         // 転送している間に回線が替わってキャッシュが消されたら、古い回線の答えは覚えない
         val generation = cache.generation
-        executor.execute {
+        // 待たされるときは、アプリごとに分けて順番に転送する (1 つのアプリの大量の問い合わせで、ほかのアプリが答えをもらえなくならないように)。
+        // アプリが分からないもの (UNKNOWN_UID) は、ANY_OWNER と同じ 1 つの列にまとめる
+        val owner = if (pool.busy) apps.uidOf(query) else ForwardPool.ANY_OWNER
+        pool.execute(owner) {
             // 転送のスレッドから例外が漏れると、プロセスごと落ちる (VPN は START_STICKY なので、起動のたびに落ち続ける)
             try {
                 forwardAndAnswer(query, question, verdict, key, generation, out)
@@ -70,7 +73,7 @@ internal class QueryHandler(
     }
 
     /** 転送して答えを返す (転送のスレッドで呼ぶ)。 */
-    private fun forwardAndAnswer(query: DnsQuery, question: Question, verdict: Verdict, key: String, generation: Int, out: FileOutputStream) {
+    private fun forwardAndAnswer(query: DnsQuery, question: Question, verdict: Verdict, key: String?, generation: Int, out: FileOutputStream) {
         // 転送する間、アプリは答えを待ってソケットを開けたままなので、読み取りスレッドの外で調べてよい
         val app = ownerOf(query)
         val started = System.nanoTime()

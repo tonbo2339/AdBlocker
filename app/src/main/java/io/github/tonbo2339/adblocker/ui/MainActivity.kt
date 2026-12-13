@@ -1,7 +1,6 @@
 package io.github.tonbo2339.adblocker.ui
 
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.drawable.ColorDrawable
@@ -37,7 +36,6 @@ import io.github.tonbo2339.adblocker.ipc.Core
 import io.github.tonbo2339.adblocker.ipc.CoreCodec
 import io.github.tonbo2339.adblocker.settings.SettingsActivity
 import io.github.tonbo2339.adblocker.settings.openSystemSettings
-import io.github.tonbo2339.adblocker.surface.UiIntents
 import io.github.tonbo2339.adblocker.vpn.AdBlockVpnService
 import io.github.tonbo2339.adblocker.vpn.AppLabels
 import io.github.tonbo2339.adblocker.vpn.PrivateDnsMonitor
@@ -131,7 +129,6 @@ class MainActivity : AppCompatActivity() {
         selectTab(savedInstanceState?.getString(KEY_TAB)?.let { Tab.valueOf(it) } ?: Tab.HOME)
 
         privateDns = PrivateDnsMonitor(this) { updatePrivateDnsCard() }
-        handleIntent(intent)
 
         // 通知の許可は初回だけ尋ねる (断られたら、あとは端末の設定から変えてもらう)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -147,18 +144,6 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(KEY_TAB, tab.name)
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        handleIntent(intent)
-    }
-
-    /** 「新しいバージョンがあります」の通知から開かれたら、設定画面で更新を確認する。 */
-    private fun handleIntent(intent: Intent?) {
-        if (intent?.action != UiIntents.ACTION_INSTALL_UPDATE) return
-        intent.action = null // 画面の回転などで作り直されたときに繰り返さない
-        startActivity(SettingsActivity.intent(this, checkUpdate = true))
     }
 
     override fun onStart() {

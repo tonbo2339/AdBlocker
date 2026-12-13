@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.os.Build
-import android.os.Process
 import android.system.OsConstants
 import io.github.tonbo2339.adblocker.dns.DnsQuery
 import java.net.InetAddress
@@ -24,10 +23,22 @@ class QueryOwners(private val context: Context) {
     /** uid → パッケージ名。VPN サービスが動いている間だけ覚える。 */
     private val packages = ConcurrentHashMap<Int, String>()
 
+    companion object {
+        /** uid が分からないとき (Process.INVALID_UID と同じ値。それは Android 10 からの定数なので、ここで決める)。 */
+        const val UNKNOWN_UID = -1
+    }
+
     /** 問い合わせたアプリのパッケージ名 (分からなければ null)。 */
     fun ownerOf(query: DnsQuery): String? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
-        val uid = try {
+        val uid = uidOf(query)
+        if (uid == UNKNOWN_UID) return null
+        return packages.getOrPut(uid) { packageFor(uid) }
+    }
+
+    /** 問い合わせたアプリの uid (分からなければ UNKNOWN_UID)。binder の呼び出し。 */
+    fun uidOf(query: DnsQuery): Int {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return UNKNOWN_UID
+        return try {
             connectivity.getConnectionOwnerUid(
                 OsConstants.IPPROTO_UDP,
                 InetSocketAddress(InetAddress.getByAddress(query.srcAddr), query.srcPort),
@@ -35,10 +46,8 @@ class QueryOwners(private val context: Context) {
             )
         } catch (_: RuntimeException) {
             // SecurityException (VPN が有効でない) など
-            return null
+            UNKNOWN_UID
         }
-        if (uid == Process.INVALID_UID) return null
-        return packages.getOrPut(uid) { packageFor(uid) }
     }
 
     private fun packageFor(uid: Int): String {

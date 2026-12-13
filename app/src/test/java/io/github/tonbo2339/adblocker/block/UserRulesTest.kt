@@ -85,4 +85,36 @@ class UserRulesTest {
         assertFalse(UserRules.wildcardMatches("*a".repeat(60) + "*b", "a".repeat(250)))
         assertTrue(System.nanoTime() - started < 1_000_000_000L)
     }
+
+    @Test
+    fun loggedQueryNameBecomesARuleOnlyWhenItIsAPlainDomain() {
+        assertEquals("ads.example.com", UserRules.domainRuleOrNull("ads.example.com"))
+        assertEquals("1.2.3.4.in-addr.arpa", UserRules.domainRuleOrNull("1.2.3.4.in-addr.arpa"))
+        // アプリが選んだ問い合わせ名が、何にでも当たるワイルドカード・IP の範囲・TLD 全体のルールにならない
+        for (name in listOf("*", "ads.*", "*.example.com", "0.0.0.0/1", "::/1", "1.2.3.4", "com", "")) {
+            assertNull(name, UserRules.domainRuleOrNull(name))
+        }
+        // URL の形として読むと別のドメインになる名前・エスケープした文字・空白・ルールの書き方の記号を含む名前も受け付けない
+        for (name in listOf("x.com#.y.org", "evil.com/x.y.org", "a@b.example.com", "a\\.b.example.com", "a b.example.com", "@@example.com", "||example.com^")) {
+            assertNull(name, UserRules.domainRuleOrNull(name))
+        }
+    }
+
+    @Test
+    fun onlyNormalizedRulesAreAccepted() {
+        assertTrue(UserRules.accepts(UserRules.Kind.BLOCK, "example.com"))
+        assertTrue(UserRules.accepts(UserRules.Kind.BLOCK, "ads.*"))
+        assertTrue(UserRules.accepts(UserRules.Kind.BLOCK, UserRules.normalize("203.0.113.0/24")!!))
+        assertTrue(UserRules.accepts(UserRules.Kind.ALLOW, "example.com"))
+        // IP のルールは許可には使えない・整える前の形は保存しない
+        assertFalse(UserRules.accepts(UserRules.Kind.ALLOW, UserRules.normalize("203.0.113.0/24")!!))
+        assertFalse(UserRules.accepts(UserRules.Kind.BLOCK, "x.com#.y.org"))
+        assertFalse(UserRules.accepts(UserRules.Kind.BLOCK, "*"))
+        assertFalse(UserRules.accepts(UserRules.Kind.BLOCK, "Example.com"))
+        // normalize() の結果は、もう一度 normalize() しても変わらない (手で入力したルールは通る)
+        for (input in listOf("https://ads.example.com/x", "*.example.com", "*tracker*", "[2001:db8::1]", "2001:DB8::/32", "203.0.113.7")) {
+            val rule = UserRules.normalize(input)!!
+            assertTrue(input, UserRules.accepts(UserRules.Kind.BLOCK, rule))
+        }
+    }
 }

@@ -62,7 +62,8 @@ object Doh {
             // 「サイズ (16 進)」の行。";" 以降は拡張なので読み飛ばす
             val size = readLine(input).substringBefore(';').trim().toIntOrNull(16) ?: throw IOException("bad chunk size")
             if (size == 0) break
-            if (size < 0 || out.size() + size > MAX_BODY) throw IOException("body too large")
+            // 足し算で比べると、大きなサイズ (7fffffff など) であふれて負になり、上限を通り抜ける。引き算で比べる
+            if (size < 0 || size > MAX_BODY - out.size()) throw IOException("body too large")
             val chunk = ByteArray(size)
             input.readFully(chunk)
             out.write(chunk)

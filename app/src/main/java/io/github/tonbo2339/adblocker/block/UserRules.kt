@@ -45,9 +45,13 @@ object UserRules {
 
     val size: Int get() = blocked.all.size + allowed.all.size
 
-    /** 追加する。同じルールがもう一方の種類にあれば移す。 */
+    /**
+     * 追加する。同じルールがもう一方の種類にあれば移す。
+     * normalize() で整えた形でないもの (ログの生の問い合わせ名など) は足さない (accepts)。
+     */
     @Synchronized
     fun add(context: Context, kind: Kind, rule: String) {
+        if (!accepts(kind, rule)) return
         val other = if (kind == Kind.BLOCK) Kind.ALLOW else Kind.BLOCK
         save(context, kind, rulesOf(kind).all + rule)
         if (rule in rulesOf(other).all) save(context, other, rulesOf(other).all - rule)
@@ -188,6 +192,22 @@ object UserRules {
                 !label.startsWith('-') && !label.endsWith('-')
         }
         return if (ok) s else null
+    }
+
+    /**
+     * kind のルールとして、そのまま保存してよい形か (normalize() を通しても変わらない)。手で入力したルールは normalize() 済みで通る。
+     * 整える前の文字列 (`x.com#.y.org` は x.com になる) を、そのまま、または広げて保存しないため。
+     */
+    internal fun accepts(kind: Kind, rule: String): Boolean = normalize(rule, allowIp = kind == Kind.BLOCK) == rule
+
+    /**
+     * ログ・よくブロックしたドメインの問い合わせ名を、そのままドメインのルールにできるとき、そのルール (できなければ null)。
+     * 問い合わせ名はアプリが選んだバイト列なので、ふつうのドメイン名だけを受け付ける。`*`・`0.0.0.0/1`・`com` のような名前が、
+     * 何にでも当たるワイルドカード・IP の範囲・TLD 全体のルールになったり、URL の形として読まれて別のドメインになったりしないように。
+     */
+    fun domainRuleOrNull(name: String): String? {
+        val d = name.trimEnd('.')
+        return d.takeIf { '*' !in it && normalize(it, allowIp = false) == it }
     }
 
     private fun prefs(context: Context) = context.getSharedPreferences(NAME, Context.MODE_PRIVATE)

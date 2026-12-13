@@ -16,7 +16,24 @@ internal object CoreCodec {
 
     // ---- ログ ----
 
-    fun putEntries(b: Bundle, entries: List<QueryLog.Entry>) {
+    /** 1 回の受け渡しに入れるログの文字数の上限 (文字列は 1 文字 2 バイト。受け渡しの上限 (約 1 MB) に余裕を残す)。 */
+    private const val MAX_LOG_CHARS = 200_000
+
+    /**
+     * 新しい順の entries のうち、文字数の合計が MAX_LOG_CHARS に収まる分だけ。ふつうは 500 件でも数万文字で、全部入る。
+     * 名前の長い問い合わせが多いと、全部では受け渡しの上限を超え、画面のプロセスが開くたびに落ちるため。
+     */
+    fun fitForTransfer(entries: List<QueryLog.Entry>): List<QueryLog.Entry> {
+        var chars = 0
+        for ((i, e) in entries.withIndex()) {
+            chars += e.domain.length + (e.via?.length ?: 0) + (e.app?.length ?: 0)
+            if (chars > MAX_LOG_CHARS) return entries.subList(0, i)
+        }
+        return entries
+    }
+
+    fun putEntries(b: Bundle, all: List<QueryLog.Entry>) {
+        val entries = fitForTransfer(all)
         val n = entries.size
         b.putStringArray("e.domain", Array(n) { entries[it].domain })
         b.putIntArray("e.verdict", IntArray(n) { entries[it].verdict.ordinal })

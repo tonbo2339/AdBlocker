@@ -38,10 +38,7 @@ object Notifications {
 
     /** 新しいバージョンがある (「自動でアップデート」がオフのとき)。タップでインストールを始める。 */
     fun updateAvailable(context: Context, version: String) {
-        val intent = UiIntents.main(context)
-            .setAction(UiIntents.ACTION_INSTALL_UPDATE)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        showUpdate(context, context.getString(R.string.notif_update_available, version), context.getString(R.string.notif_update_available_text), intent)
+        showUpdate(context, context.getString(R.string.notif_update_available, version), context.getString(R.string.notif_update_available_text), *UiIntents.checkUpdate(context))
     }
 
     /** インストールに確認が必要 (初回など)。タップで確認画面を開く。 */
@@ -58,10 +55,10 @@ object Notifications {
         showUpdate(context, context.getString(R.string.notif_updated, BuildConfig.VERSION_NAME), null, mainIntent(context))
     }
 
-    private fun showUpdate(context: Context, title: String, text: String?, intent: Intent) {
+    private fun showUpdate(context: Context, title: String, text: String?, vararg intents: Intent) {
         if (!Prefs.isNotificationEnabled(context, NotificationKind.APP_UPDATE)) return
         createChannel(context, CHANNEL_UPDATES, R.string.notif_channel_updates, NotificationManager.IMPORTANCE_DEFAULT)
-        post(context, ID_UPDATE, CHANNEL_UPDATES, title, text, intent)
+        post(context, ID_UPDATE, CHANNEL_UPDATES, title, text, *intents)
     }
 
     // ---------------------------------------------------------------- ブロックリストの更新
@@ -95,7 +92,7 @@ object Notifications {
         val builder = Notification.Builder(context, CHANNEL_RUNNING)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.app_name))
-            .setContentIntent(pendingActivity(context, ID_RUNNING, mainIntent(context)))
+            .setContentIntent(pendingActivity(context, ID_RUNNING, arrayOf(mainIntent(context))))
             .setOngoing(true)
         if (Pause.isPaused()) {
             val time = android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(Pause.resumesAt))
@@ -125,12 +122,13 @@ object Notifications {
             .createNotificationChannel(NotificationChannel(id, context.getString(name), importance))
     }
 
-    private fun post(context: Context, id: Int, channel: String, title: String, text: String?, intent: Intent) {
+    /** intents が 2 つ以上なら、最後のものを開き、前のものを戻る先にする。 */
+    private fun post(context: Context, id: Int, channel: String, title: String, text: String?, vararg intents: Intent) {
         val notification = Notification.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .apply { if (text != null) setContentText(text) }
-            .setContentIntent(pendingActivity(context, id, intent))
+            .setContentIntent(pendingActivity(context, id, arrayOf(*intents)))
             .setAutoCancel(true)
             .build()
         // 通知の許可が無い場合は何も表示されないだけ
@@ -139,6 +137,9 @@ object Notifications {
 
     private fun mainIntent(context: Context) = UiIntents.main(context)
 
-    private fun pendingActivity(context: Context, requestCode: Int, intent: Intent): PendingIntent =
-        PendingIntent.getActivity(context, requestCode, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    private fun pendingActivity(context: Context, requestCode: Int, intents: Array<Intent>): PendingIntent {
+        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        return if (intents.size == 1) PendingIntent.getActivity(context, requestCode, intents[0], flags)
+        else PendingIntent.getActivities(context, requestCode, intents, flags)
+    }
 }

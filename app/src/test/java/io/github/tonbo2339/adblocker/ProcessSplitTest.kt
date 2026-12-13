@@ -66,6 +66,18 @@ class ProcessSplitTest {
     @Test
     fun uiIntentsNameTheRealMainActivity() {
         assertEquals(io.github.tonbo2339.adblocker.ui.MainActivity::class.java.name, io.github.tonbo2339.adblocker.surface.UiIntents.MAIN_ACTIVITY)
+        assertEquals(io.github.tonbo2339.adblocker.settings.SettingsActivity::class.java.name, io.github.tonbo2339.adblocker.surface.UiIntents.SETTINGS_ACTIVITY)
+    }
+
+    @Test
+    fun onlyTheLauncherActivityIsExported() {
+        // export した画面はほかのアプリから開ける。「新しいバージョンがあります」の通知は、export していない設定の画面を開く
+        val doc = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+            .newDocumentBuilder().parse(File("src/main/AndroidManifest.xml"))
+        val exported = doc.getElementsByTagName("activity").elements()
+            .filter { it.getAttributeNS(android, "exported") == "true" }
+            .map { it.getAttributeNS(android, "name") }
+        assertEquals(listOf(".ui.MainActivity"), exported)
     }
 
     private fun org.w3c.dom.NodeList.elements(): List<Element> = (0 until length).map { item(it) as Element }

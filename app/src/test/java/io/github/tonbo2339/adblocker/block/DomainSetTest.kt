@@ -24,6 +24,17 @@ class DomainSetTest {
     }
 
     @Test
+    fun singleLabelSuffixIsNeverMatched() {
+        // "com" と同じハッシュの行 (FNV-1a は細工した行で衝突させられる) があっても、.com 全体には当たらない
+        val set = setOf("com", "doubleclick.net")
+        assertFalse(set.matchesSelfOrParent("example.com"))
+        assertFalse(set.matchesSelfOrParent("com"))
+        assertFalse(set.matchesSelfOrParent("com."))
+        assertTrue(set.matchesSelfOrParent("doubleclick.net."))
+        assertTrue(set.matchesSelfOrParent("a.b.doubleclick.net"))
+    }
+
+    @Test
     fun containsIsExact() {
         val set = setOf("example.com")
         assertTrue("example.com" in set)

@@ -13,6 +13,12 @@ object Dns {
     const val TYPE_AAAA = 28
     private const val TYPE_OPT = 41
 
+    private const val OPCODE_QUERY = 0
+
+    /** EDNS のオプションのうち、答えの中身を変えないもの (RFC 7873・RFC 7830)。 */
+    private const val OPTION_COOKIE = 10
+    private const val OPTION_PADDING = 12
+
     const val RCODE_NOERROR = 0
     const val RCODE_FORMERR = 1
     const val RCODE_SERVFAIL = 2
@@ -20,6 +26,9 @@ object Dns {
 
     /** EDNS を使わない問い合わせが受け取れる UDP の大きさ (RFC 1035)。 */
     private const val CLASSIC_UDP_SIZE = 512
+
+    /** 名前のバイト数の上限 (長さのバイトと最後の 0 を含む。RFC 1035 2.3.4)。 */
+    private const val MAX_NAME_WIRE = 255
 
     /** ブロックした応答に付ける SOA の有効期間 (秒)。短くして、許可に変えたらすぐ効くようにする。 */
     private const val BLOCKED_TTL = 5
@@ -40,6 +49,9 @@ object Dns {
             }
             // クエリの名前に圧縮ポインタは来ない
             if (len and 0xC0 != 0 || i + 1 + len > msg.size) return null
+            // 名前は最後の 0 のバイトまで含めて 255 バイトまで (RFC 1035 2.3.4)。上限が無いと、MTU までの長い名前
+            // (約 16 KB) を送られ、ログ・統計・キャッシュでメモリを使い、親ドメインの判定にも時間がかかる
+            if (i + 1 + len - 12 + 1 > MAX_NAME_WIRE) return null
             if (sb.isNotEmpty()) sb.append('.')
             appendLabel(sb, msg, i + 1, len)
             i += 1 + len
@@ -63,6 +75,40 @@ object Dns {
     }
 
     fun rcode(msg: ByteArray): Int = msg[3].toInt() and 0x0F
+
+    /**
+     * UDP で届いた応答が、この問い合わせへの答えか: 質問 (件数・名前・種類・クラス) が同じ。名前の大文字小文字は区別しない。
+     * 質問の無い応答は、エラー (NOERROR・NXDOMAIN 以外。キャッシュには入らない) だけ受け取る (質問を写さずにエラーを返すサーバーがある)。
+     * 経路の外から送り元を偽った応答を、別の名前の答えとして受け取って、共有のキャッシュに入れないため。ID は呼び出し元が比べる。
+     */
+    fun answersQuery(query: ByteArray, response: ByteArray): Boolean {
+        if (query.size < 12 || response.size < 12) return false
+        val count = u16(response, 4)
+        if (count == 0) return rcode(response) != RCODE_NOERROR && rcode(response) != RCODE_NXDOMAIN
+        if (count != u16(query, 4)) return false
+        var i = 12
+        repeat(count) {
+            while (true) {
+                if (i >= query.size || i >= response.size || query[i] != response[i]) return false
+                val len = query[i].toInt() and 0xFF
+                i++
+                if (len == 0) break
+                if (len and 0xC0 != 0 || i + len > query.size || i + len > response.size) return false
+                for (k in i until i + len) if (asciiLower(query[k]) != asciiLower(response[k])) return false
+                i += len
+            }
+            // QTYPE + QCLASS
+            if (i + 4 > query.size || i + 4 > response.size) return false
+            for (k in i until i + 4) if (query[k] != response[k]) return false
+            i += 4
+        }
+        return true
+    }
+
+    private fun asciiLower(b: Byte): Int {
+        val c = b.toInt() and 0xFF
+        return if (c in 'A'.code..'Z'.code) c + ('a'.code - 'A'.code) else c
+    }
 
     /** 先頭に 2 バイトの長さを付けた形 (RFC 1035 4.2.2。DNS over TCP / TLS で使う)。 */
     fun tcpFrame(dns: ByteArray): ByteArray {
@@ -251,12 +297,43 @@ object Dns {
     /**
      * キャッシュのキー。名前・種類・クラスに加えて、応答の中身が変わるもの (CD、EDNS の有無と DO、受け取れる UDP の大きさ) を含める。
      * 大きさを分けるのは、大きな答えを、小さくしか受け取れない相手にキャッシュから返さないため。
+     *
+     * ふつうの問い合わせでなければ null (キャッシュから返さず、答えも覚えない)。共有のキャッシュは全部のアプリで使うので、
+     * 1 つのアプリが選んだ条件 (RD=0・別の Opcode・質問が 2 つ・EDNS Client Subnet などのオプション) で引いた答えを、
+     * ほかのアプリに返さないため。
      */
-    fun cacheKey(query: ByteArray, q: Question): String {
+    fun cacheKey(query: ByteArray, q: Question): String? {
+        val flags = query[2].toInt()
+        // Opcode は QUERY (0)・RD=1 だけ。質問は 1 つ・回答と権威は 0・追加は OPT の 1 つまで
+        if (flags and 0x78 != OPCODE_QUERY || flags and 0x01 == 0) return null
+        if (u16(query, 4) != 1 || u16(query, 6) != 0 || u16(query, 8) != 0 || u16(query, 10) > 1) return null
+        val opt = (records(query) ?: return null).firstOrNull()
+        if (opt != null && !plainOpt(query, opt)) return null
+        return key(query, q, opt)
+    }
+
+    /**
+     * 答えの中身を変えない OPT か: EDNS のバージョンが 0 で、オプションは cookie と padding だけ。
+     * Client Subnet (8) などがあると、上流はそれに合わせた答えを返すので、ほかのアプリと分け合わない。
+     */
+    private fun plainOpt(query: ByteArray, opt: DnsRecord): Boolean {
+        // TTL 欄の 2 バイト目が EDNS のバージョン
+        if (opt.type != TYPE_OPT || query[opt.ttlAt + 1].toInt() != 0) return false
+        var i = opt.rdAt
+        val end = opt.rdAt + opt.rdLength
+        while (i < end) {
+            if (i + 4 > end) return false
+            val code = u16(query, i)
+            i += 4 + u16(query, i + 2)
+            if (i > end || code != OPTION_COOKIE && code != OPTION_PADDING) return false
+        }
+        return true
+    }
+
+    private fun key(query: ByteArray, q: Question, opt: DnsRecord?): String {
         val qclass = u16(query, q.end - 2)
         val cd = query[3].toInt() and 0x10 != 0
         // EDNS (OPT) を使わない問い合わせに、OPT 付きの答えを返さないよう、EDNS の有無も分ける
-        val opt = optOf(query) // 1 回だけ解析する (大きさも同じ OPT から読む)
         val edns = when {
             opt == null -> 0
             u32(query, opt.ttlAt) and 0x8000L != 0L -> 2 // DO (DNSSEC の情報も欲しい)

@@ -4,11 +4,12 @@ import android.content.Context
 import android.util.Log
 import io.github.tonbo2339.adblocker.R
 import io.github.tonbo2339.adblocker.block.Verdict
-import java.io.BufferedWriter
+import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.OutputStream
+import java.io.RandomAccessFile
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -27,6 +28,15 @@ object QueryLogFiles {
     private const val DIR = "querylog"
     private const val SUFFIX = ".tsv"
 
+    /**
+     * 1 日のファイルの大きさの上限 (バイト)。超えたら、その日はもう書かない。1 行は 100 バイトほどで、ふつうは 1 日数 MB まで。
+     * 上限が無いと、問い合わせを大量に送るアプリが、ストレージをログで埋められる。
+     */
+    internal const val MAX_DAY_BYTES = 16L * 1024 * 1024
+
+    /** recent() で 1 つのファイルの末尾から読む大きさ (バイト)。500 件には十分で、ファイル全体をメモリに読まない。 */
+    internal const val TAIL_BYTES = 1024 * 1024
+
     /** 書き込み待ちの行の数。 */
     private val pending = java.util.concurrent.atomic.AtomicInteger()
 
@@ -41,12 +51,17 @@ object QueryLogFiles {
         private set
 
     // 以下は executor のスレッドからだけ触る
-    private var writer: BufferedWriter? = null
+    private var writer: BufferedOutputStream? = null
     private var writerDay: String? = null
 
+    /** 今のファイルの大きさ (バイト。開いたときの大きさに、書いた分を足す)。 */
+    private var writerBytes = 0L
+
     /** プロセスの開始時と設定を変えたときに呼ぶ。0 にしたら残したファイルを消す。 */
-    fun configure(context: Context, days: Int) {
-        val d = File(context.applicationContext.filesDir, DIR)
+    fun configure(context: Context, days: Int) = configure(File(context.applicationContext.filesDir, DIR), days)
+
+    /** configure の本体 (テストでは一時フォルダーを渡す)。 */
+    internal fun configure(d: File, days: Int) {
         dir = d
         retentionDays = days
         executor.execute {
@@ -70,12 +85,15 @@ object QueryLogFiles {
                     closeWriter()
                     d.mkdirs()
                     prune(d, retentionDays)
-                    writer = FileOutputStream(File(d, day + SUFFIX), true).bufferedWriter()
+                    val file = File(d, day + SUFFIX)
+                    writer = FileOutputStream(file, true).buffered()
                     writerDay = day
+                    writerBytes = file.length()
                 }
-                writer?.apply {
-                    write(format(entry))
-                    write('\n'.code)
+                val line = (format(entry) + "\n").toByteArray()
+                if (writerBytes + line.size <= MAX_DAY_BYTES) {
+                    writer?.write(line)
+                    writerBytes += line.size
                 }
             } catch (e: IOException) {
                 Log.w(TAG, "write failed", e)
@@ -94,19 +112,46 @@ object QueryLogFiles {
     /** 保存しているログのファイルがあるか (消す前に確認するため)。 */
     fun hasSavedLog(): Boolean = dir?.let { files(it).isNotEmpty() } == true
 
-    /** 新しい日のファイルから、直近 limit 件を古い順に読む (プロセスの開始時に画面のログへ戻す)。ディスクを読むのでメインスレッドで呼ばない。 */
+    /**
+     * 新しい日のファイルから、直近 limit 件を古い順に読む (プロセスの開始時に画面のログへ戻す)。ディスクを読むのでメインスレッドで呼ばない。
+     * 各ファイルは末尾の TAIL_BYTES だけを読む (大きなファイルを丸ごと読むと、起動のたびにメモリが足りなくなって落ちる)。
+     */
     fun recent(limit: Int): List<QueryLog.Entry> {
         val d = dir ?: return emptyList()
         flushNow()
         val result = ArrayDeque<QueryLog.Entry>()
         for (file in files(d).asReversed()) {
-            val lines = file.readLines().mapNotNull { parse(it) }
-            for (e in lines.asReversed()) {
-                result.addFirst(e)
+            val tail = try {
+                tailLines(file, TAIL_BYTES)
+            } catch (e: IOException) {
+                Log.w(TAG, "read failed", e)
+                break
+            }
+            for (line in tail.lines.asReversed()) {
+                result.addFirst(parse(line) ?: continue)
                 if (result.size >= limit) return result.toList()
             }
+            // 前の部分を読んでいないので、それより古いファイルを続けて読むと、間が抜ける
+            if (tail.cut) break
         }
         return result.toList()
+    }
+
+    /** ファイルの末尾の行。cut は、前の部分を読み残したか。 */
+    internal class Tail(val lines: List<String>, val cut: Boolean)
+
+    /** ファイルの末尾 maxBytes までを行に分ける。途中から読んだときは、最初の (欠けた) 行を捨てる。 */
+    internal fun tailLines(file: File, maxBytes: Int): Tail {
+        RandomAccessFile(file, "r").use { raf ->
+            val length = raf.length()
+            val start = maxOf(0L, length - maxBytes)
+            val buf = ByteArray((length - start).toInt())
+            raf.seek(start)
+            raf.readFully(buf)
+            var text = String(buf, Charsets.UTF_8)
+            if (start > 0) text = text.substringAfter('\n', "")
+            return Tail(text.split('\n').filter { it.isNotEmpty() }, cut = start > 0)
+        }
     }
 
     /** 残しているログをすべて CSV で書き出す (古い順)。ディスクを読むのでメインスレッドで呼ばない。 */
@@ -118,7 +163,8 @@ object QueryLogFiles {
             w.write("time,result,domain,via,app,response_ms\n")
             fun row(e: QueryLog.Entry) {
                 val ms = if (e.ms >= 0) e.ms.toString() else ""
-                val cells = listOf(time.format(Date(e.time)), e.verdict.name, e.domain, e.via.orEmpty(), e.app.orEmpty(), ms)
+                // メモリ上のログには、ファイルに書くときに置き換える制御文字が、そのまま残っている。どちらから書いても同じにそろえる
+                val cells = listOf(time.format(Date(e.time)), e.verdict.name, clean(e.domain), clean(e.via.orEmpty()), clean(e.app.orEmpty()), ms)
                 w.write(cells.joinToString(",") { csv(it) })
                 w.write("\n")
             }
@@ -213,9 +259,12 @@ object QueryLogFiles {
         return QueryLog.Entry(p[2], verdict, time, 1, p[3].ifEmpty { null }, p[4].ifEmpty { null }, ms)
     }
 
-    /** CSV の 1 つの値。表計算ソフトで数式として動かないよう、= + - @ で始まるものは先頭に ' を付ける。 */
+    /**
+     * CSV の 1 つの値。表計算ソフトで数式として動かないよう、= + - @ で始まるものは先頭に ' を付ける。
+     * 先頭のタブ・CR も同じ (読み込むときに先頭の空白を取り除いてから、数式として扱うソフトがある)。
+     */
     private fun csv(value: String): String {
-        val s = if (value.isNotEmpty() && value[0] in "=+-@") "'$value" else value
+        val s = if (value.isNotEmpty() && value[0] in "=+-@\t\r") "'$value" else value
         return if (s.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) "\"" + s.replace("\"", "\"\"") + "\"" else s
     }
 }

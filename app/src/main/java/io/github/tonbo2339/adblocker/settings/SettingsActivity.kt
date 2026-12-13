@@ -10,6 +10,7 @@ import io.github.tonbo2339.adblocker.R
 import io.github.tonbo2339.adblocker.block.BlockListUpdater
 import io.github.tonbo2339.adblocker.data.Prefs
 import io.github.tonbo2339.adblocker.ipc.Core
+import io.github.tonbo2339.adblocker.surface.UiIntents
 import io.github.tonbo2339.adblocker.ui.AppListActivity
 import io.github.tonbo2339.adblocker.ui.RulesActivity
 
@@ -23,11 +24,7 @@ import io.github.tonbo2339.adblocker.ui.RulesActivity
 class SettingsActivity : SettingsPageActivity() {
 
     companion object {
-        /** 「新しいバージョンがあります」の通知から開いたときに、アップデートのページで更新を確認する。 */
-        private const val EXTRA_CHECK_UPDATE = "check_update"
-
-        fun intent(context: Context, checkUpdate: Boolean = false): Intent =
-            Intent(context, SettingsActivity::class.java).putExtra(EXTRA_CHECK_UPDATE, checkUpdate)
+        fun intent(context: Context): Intent = Intent(context, SettingsActivity::class.java)
     }
 
     override val pageTitle = R.string.title_settings
@@ -82,8 +79,8 @@ class SettingsActivity : SettingsPageActivity() {
         }
         footer(getString(R.string.settings_footer, BuildConfig.VERSION_NAME))
 
-        // 画面の作り直し (回転など) では繰り返さない
-        if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_CHECK_UPDATE, false)) {
+        // 「新しいバージョンがあります」の通知から開いたとき (UiIntents.checkUpdate)。画面の作り直し (回転など) では繰り返さない
+        if (savedInstanceState == null && intent.getBooleanExtra(UiIntents.EXTRA_CHECK_UPDATE, false)) {
             startActivity(UpdateSettingsActivity.intent(this@SettingsActivity, checkUpdate = true))
         }
     }

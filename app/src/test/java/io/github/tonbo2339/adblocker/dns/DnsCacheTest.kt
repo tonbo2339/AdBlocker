@@ -52,6 +52,20 @@ class DnsCacheTest {
     }
 
     @Test
+    fun answerToUnusualQueryIsNotSharedWithOthers() {
+        val cache = DnsCache(now = { 1_000_000L })
+        // RD=0 の問い合わせの答え (上流によっては referral や空の答え) を、ふつうの問い合わせに返さない
+        val noRecursion = query(0x2222).also { it[2] = 0 }
+        cache.put(noRecursion, Dns.parseQuestion(noRecursion)!!, response())
+        assertEquals(0, cache.size)
+        val normal = query(0x3333)
+        assertNull(cache.get(normal, Dns.parseQuestion(normal)!!))
+        // ふつうの問い合わせの答えも、RD=0 の問い合わせには返さない
+        cache.put(normal, Dns.parseQuestion(normal)!!, response())
+        assertNull(cache.get(noRecursion, Dns.parseQuestion(noRecursion)!!))
+    }
+
+    @Test
     fun oldestEntriesAreDropped() {
         val cache = DnsCache(maxEntries = 1)
         val q = query(1)

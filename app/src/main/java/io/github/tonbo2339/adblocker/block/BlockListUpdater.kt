@@ -6,7 +6,9 @@ import androidx.core.net.toUri
 import io.github.tonbo2339.adblocker.data.Prefs
 import io.github.tonbo2339.adblocker.log.DebugLog
 import java.io.File
+import java.io.FilterInputStream
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -36,6 +38,15 @@ object BlockListUpdater {
     private const val TAG = "BlockListUpdater"
     private const val MIN_RULES = 1000
     private const val TIMEOUT_MS = 30_000
+
+    /** 1 つのリストから読む大きさの上限 (バイト。展開後)。100 万件台の大きな公開リストでも数十 MB。 */
+    private const val MAX_LIST_BYTES = 64L * 1024 * 1024
+
+    /** 1 行の長さの上限 (文字)。超える行は読み飛ばす。 */
+    private const val MAX_LINE_CHARS = 4096
+
+    /** 1 つのリストのルールの数の上限。超えたら、そのリストの更新は失敗にして、前回の分を使い続ける。 */
+    private const val MAX_LIST_RULES = 2_000_000
 
     /** アプリに組み込みの取得元。設定でオン / オフできる。 */
     val BUILT_IN = listOf(
@@ -183,18 +194,86 @@ object BlockListUpdater {
         return Result(updated, unchanged, failed)
     }
 
-    /** リストの行を読んで、正規化したルールを tmp に書く。書いたルールの数を返す。 */
-    private fun writeRules(lines: Sequence<String>, tmp: File): Int {
+    /**
+     * リストの行を読んで、正規化したルールを tmp に書く。書いたルールの数を返す。
+     * ルールが maxRules を超えたら IOException (tmp は消す)。上限が無いと、取得元が数千万行のリストで保存先を埋め、
+     * 読み込みのたびに VPN のプロセスのメモリを使い切って落とし続けられる。
+     */
+    internal fun writeRules(lines: Sequence<String>, tmp: File, maxRules: Int = MAX_LIST_RULES): Int {
         var count = 0
-        tmp.bufferedWriter().use { out ->
-            for (line in lines) {
-                val rule = RuleParser.parse(line) ?: continue
-                out.write(RuleParser.format(rule))
-                out.write('\n'.code)
-                count++
+        try {
+            tmp.bufferedWriter().use { out ->
+                for (line in lines) {
+                    val rule = RuleParser.parse(line) ?: continue
+                    if (++count > maxRules) throw IOException("too many rules")
+                    out.write(RuleParser.format(rule))
+                    out.write('\n'.code)
+                }
             }
+        } catch (e: IOException) {
+            tmp.delete()
+            throw e
         }
         return count
+    }
+
+    /**
+     * リストの本文を行に分ける。全体で maxBytes (展開後) を超えたら IOException。maxLine 文字を超える行は、
+     * メモリに溜めずに読み飛ばす (ルールとして読める行は数百文字まで)。改行は LF・CRLF・CR のどれでもよい。
+     */
+    internal fun listLines(input: InputStream, maxBytes: Long = MAX_LIST_BYTES, maxLine: Int = MAX_LINE_CHARS): Sequence<String> = sequence {
+        val reader = LimitedInputStream(input, maxBytes).reader(Charsets.UTF_8)
+        val line = StringBuilder()
+        var tooLong = false
+        val buf = CharArray(8192)
+        while (true) {
+            val n = reader.read(buf)
+            if (n < 0) break
+            for (i in 0 until n) {
+                val c = buf[i]
+                if (c == '\n' || c == '\r') {
+                    if (!tooLong && line.isNotEmpty()) yield(line.toString())
+                    line.setLength(0)
+                    tooLong = false
+                } else if (!tooLong) {
+                    if (line.length < maxLine) line.append(c) else {
+                        tooLong = true
+                        line.setLength(0)
+                    }
+                }
+            }
+        }
+        if (!tooLong && line.isNotEmpty()) yield(line.toString())
+    }
+
+    /** 読んだバイト数が limit を超えたら IOException にする。 */
+    private class LimitedInputStream(input: InputStream, private val limit: Long) : FilterInputStream(input) {
+        private var count = 0L
+
+        override fun read(): Int = super.read().also { if (it >= 0) add(1) }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) add(it) }
+
+        override fun skip(n: Long): Long = super.skip(n).also { if (it > 0) add(it.toInt()) }
+
+        private fun add(n: Int) {
+            count += n
+            if (count > limit) throw IOException("list too large")
+        }
+    }
+
+    /** 2 つのファイルの中身が同じか (丸ごとメモリに読まずに、少しずつ比べる)。 */
+    private fun sameContent(a: File, b: File): Boolean {
+        if (a.length() != b.length()) return false
+        a.inputStream().buffered().use { x ->
+            b.inputStream().buffered().use { y ->
+                while (true) {
+                    val c = x.read()
+                    if (c != y.read()) return false
+                    if (c < 0) return true
+                }
+            }
+        }
     }
 
     /**
@@ -205,12 +284,12 @@ object BlockListUpdater {
         val target = File(dir, "${source.id}.txt")
         val tmp = File(dir, "${source.id}.tmp")
         val input = context.contentResolver.openInputStream(source.url.toUri()) ?: throw IOException("cannot open the file")
-        val count = input.bufferedReader().useLines { writeRules(it, tmp) }
+        val count = input.use { writeRules(listLines(it), tmp) }
         if (count < 1) {
             tmp.delete()
             throw IOException("no rules in the file")
         }
-        if (target.exists() && target.length() == tmp.length() && target.readBytes().contentEquals(tmp.readBytes())) {
+        if (target.exists() && sameContent(target, tmp)) {
             tmp.delete()
             return false
         }
@@ -245,7 +324,7 @@ object BlockListUpdater {
             }
 
             val tmp = File(dir, "${source.id}.tmp")
-            val count = conn.inputStream.bufferedReader().useLines { writeRules(it, tmp) }
+            val count = conn.inputStream.use { writeRules(listLines(it), tmp) }
             // 自分で追加したリストは小さくてもよい (取得元の障害で空になったものだけ弾く)
             if (count < if (source.builtIn) MIN_RULES else 1) {
                 tmp.delete()

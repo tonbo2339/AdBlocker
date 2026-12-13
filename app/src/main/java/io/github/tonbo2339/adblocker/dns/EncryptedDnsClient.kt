@@ -12,7 +12,6 @@ import java.net.Socket
 import java.net.SocketTimeoutException
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.CopyOnWriteArraySet
-import java.util.concurrent.atomic.AtomicInteger
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SNIHostName
 import javax.net.ssl.SSLSocket
@@ -132,8 +131,8 @@ class EncryptedDnsClient(private val vpn: VpnService, val server: EncryptedDns, 
     @Volatile
     private var preferred = 0
 
-    /** 続けて NoAnswer になった数 (答えが届いたら 0)。 */
-    private val noAnswerInARow = AtomicInteger()
+    /** 続けて NoAnswer になった数 (答えが届いたら 0。待っている間にほかの答えが届いたものは数えない)。 */
+    private val noAnswers = NoAnswerStreak(MAX_NO_ANSWER_IN_A_ROW)
 
     /** 問い合わせる。Answer 以外なら、呼び出し側は通常の DNS に切り替える。 */
     fun query(dns: ByteArray): EncryptedReply = retry.attempt { tryQuery(dns) } ?: EncryptedReply.Unavailable
@@ -149,19 +148,19 @@ class EncryptedDnsClient(private val vpn: VpnService, val server: EncryptedDns, 
                 DebugLog.w(TAG, "connect to ${server.host} failed; using normal DNS for a while", e)
                 return null
             }
+            val sentAt = noAnswers.mark()
             try {
                 val response = exchange(conn, dns)
                 if (conn.reusable) release(conn) else close(conn)
-                noAnswerInARow.set(0)
+                noAnswers.answered()
                 return EncryptedReply.Answer(response)
             } catch (e: SocketTimeoutException) {
                 close(conn)
                 // つないだばかりの接続で答えが遅いのは、相手がその名前を引くのに時間がかかっているだけ。やり直さず、方式も止めない
                 // (使い回した接続なら、黙って切られていたかもしれないので、新しい接続でやり直す)
                 if (reused == null) {
-                    if (noAnswerInARow.incrementAndGet() < MAX_NO_ANSWER_IN_A_ROW) return EncryptedReply.NoAnswer
+                    if (!noAnswers.timedOut(sentAt)) return EncryptedReply.NoAnswer
                     DebugLog.w(TAG, "${server.host} keeps not answering; using normal DNS for a while", e)
-                    noAnswerInARow.set(0)
                     return null
                 }
                 Log.d(TAG, "reused connection to ${server.host} timed out: $e")

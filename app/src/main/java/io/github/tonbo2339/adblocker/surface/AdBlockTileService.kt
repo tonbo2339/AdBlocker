@@ -36,6 +36,16 @@ class AdBlockTileService : TileService() {
     }
 
     override fun onClick() {
+        // オフにするのは、ロックを解除してから (クイック設定はロック画面からも開けるので、PIN を知らない人が端末全体のブロックを
+        // 止められないように)。オンにする・一時停止からの再開は、ブロックを弱めないので、ロック中でもそのまま行う
+        if (isLocked && Prefs.isEnabled(this) && !Pause.isPaused()) {
+            unlockAndRun { toggle() }
+            return
+        }
+        toggle()
+    }
+
+    private fun toggle() {
         // 一時停止中のタップは再開、それ以外はオン / オフ (操作そのものはショートカット・ウィジェットと共通)
         val outcome = if (Prefs.isEnabled(this) && Pause.isPaused()) BlockingControl.resume(this) else BlockingControl.toggle(this)
         if (outcome == BlockingControl.Outcome.NEEDS_APP) {

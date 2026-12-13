@@ -70,6 +70,16 @@ class DohTest {
     }
 
     @Test
+    fun rejectsHugeChunkAfterNonEmptyChunk() {
+        // 1 バイトの塊のあとに 7fffffff。足し算の比べ方では、あふれて上限を通り、2 GB の確保で OutOfMemoryError になった
+        try {
+            read("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1\r\na\r\n7fffffff\r\n")
+            fail("should reject")
+        } catch (_: IOException) {
+        }
+    }
+
+    @Test
     fun rejectsTruncatedStream() {
         try {
             read("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n", byteArrayOf(1, 2))

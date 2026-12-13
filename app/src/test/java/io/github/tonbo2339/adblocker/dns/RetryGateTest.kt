@@ -107,4 +107,28 @@ class RetryGateTest {
         }
         assertEquals("next", gate.attempt { "next" })
     }
+
+    @Test
+    fun noAnswerStreakTripsWhenNothingAnswers() {
+        // 握手はできるのに何も答えない相手: 3 回続いたら、つながらない扱い
+        val streak = NoAnswerStreak(limit = 3, now = { now })
+        repeat(2) { assertEquals(false, streak.timedOut(streak.mark().also { now += 3000 })) }
+        assertEquals(true, streak.timedOut(streak.mark().also { now += 3000 }))
+        // 数え直す
+        assertEquals(false, streak.timedOut(streak.mark().also { now += 3000 }))
+    }
+
+    @Test
+    fun slowNamesDoNotTripWhileOtherQueriesAreAnswered() {
+        // 1 つのアプリが答えの遅い名前を同時に 3 つ問い合わせても、待っている間にほかの答えが届いていれば数えない
+        val streak = NoAnswerStreak(limit = 3, now = { now })
+        val sent = List(3) { streak.mark().also { now += 1 } }
+        now += 1000
+        streak.answered() // ほかのアプリの問い合わせの答え
+        now += 2000
+        for (s in sent) assertEquals(false, streak.timedOut(s))
+        // 答えのあとに送ったものは数える
+        repeat(2) { assertEquals(false, streak.timedOut(streak.mark().also { now += 3000 })) }
+        assertEquals(true, streak.timedOut(streak.mark().also { now += 3000 }))
+    }
 }

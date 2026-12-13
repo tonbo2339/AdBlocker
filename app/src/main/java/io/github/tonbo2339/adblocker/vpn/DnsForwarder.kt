@@ -14,6 +14,7 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.SocketTimeoutException
+import java.security.SecureRandom
 
 /**
  * 本物の DNS サーバーへの転送。暗号化 DNS (オンのとき) → 通常の DNS (UDP) → 答えが切り詰められていたら TCP、の順に試す。
@@ -29,6 +30,11 @@ internal class DnsForwarder(private val vpn: VpnService, private val upstream: U
         /** 答えが無ければ次の転送先にも送るまでの時間と、同時に送る台数の上限。 */
         const val STAGGER_MS = 400L
         const val MAX_PARALLEL = 3
+
+        const val DNS_PORT = 53
+
+        /** 転送する問い合わせの ID に使う (予測されないように SecureRandom。スレッドをまたいで使ってよい)。 */
+        val random = SecureRandom()
     }
 
     /** 暗号化 DNS のクライアント。設定が変わったら作り直す (VPN は作り直さない)。 */
@@ -116,6 +122,11 @@ internal class DnsForwarder(private val vpn: VpnService, private val upstream: U
                     DebugLog.w(VPN_TAG, "protect(socket) failed: not forwarding")
                     return null
                 }
+                // ID はアプリが選んだもの (決め打ちもできる) を使わず、毎回ランダムにする。経路の外から偽の答えを
+                // 送るには、ポートに加えてこの ID も当てる必要がある。アプリに返す答えでは元の ID に戻す
+                val wire = dns.copyOf()
+                wire[0] = random.nextInt().toByte()
+                wire[1] = random.nextInt().toByte()
                 val sent = HashSet<InetAddress>()
                 val rb = ByteArray(MAX_RESPONSE)
                 val rp = DatagramPacket(rb, rb.size)
@@ -125,7 +136,7 @@ internal class DnsForwarder(private val vpn: VpnService, private val upstream: U
                     if (next < servers.size) {
                         val server = servers[next++]
                         try {
-                            socket.send(DatagramPacket(dns, dns.size, server, 53))
+                            socket.send(DatagramPacket(wire, wire.size, server, DNS_PORT))
                             sent += server
                         } catch (e: IOException) {
                             // その回線では届かないアドレス (IPv6 が無い等)。待たずに次へ
@@ -147,10 +158,14 @@ internal class DnsForwarder(private val vpn: VpnService, private val upstream: U
                         } catch (_: SocketTimeoutException) {
                             break
                         }
-                        // 送った相手からの、同じ ID の答えだけを受け取る (ほかからのパケットは無視)
-                        if (rp.address in sent && rp.length >= 12 && rb[0] == dns[0] && rb[1] == dns[1]) {
+                        // 送った相手 (の 53 番) からの、同じ ID・同じ質問の答えだけを受け取る (ほかからのパケットは無視)
+                        if (rp.address in sent && rp.port == DNS_PORT && rp.length >= 12 && rb[0] == wire[0] && rb[1] == wire[1]) {
+                            val response = rb.copyOf(rp.length)
+                            if (!Dns.answersQuery(wire, response)) continue
                             upstream.markWorking(rp.address)
-                            return UdpAnswer(rb.copyOf(rp.length), rp.address)
+                            response[0] = dns[0]
+                            response[1] = dns[1]
+                            return UdpAnswer(response, rp.address)
                         }
                     }
                     if (System.currentTimeMillis() >= deadline) return null

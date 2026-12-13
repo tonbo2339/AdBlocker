@@ -22,8 +22,9 @@ class DnsCache(private val maxEntries: Int = 1000, private val now: () -> Long =
     }
 
     /** 覚えている応答を、この問い合わせ向けに直して返す (無い・期限切れなら null)。 */
-    /** key: Dns.cacheKey(query, q)。同じ問い合わせで get と put を続けて呼ぶときは、1 回作ったものを渡す。 */
-    fun get(query: ByteArray, q: Question, key: String = Dns.cacheKey(query, q)): ByteArray? {
+    /** key: Dns.cacheKey(query, q)。同じ問い合わせで get と put を続けて呼ぶときは、1 回作ったものを渡す。null ならキャッシュを使わない。 */
+    fun get(query: ByteArray, q: Question, key: String? = Dns.cacheKey(query, q)): ByteArray? {
+        if (key == null) return null
         val t = now()
         val entry = synchronized(entries) {
             val e = entries[key] ?: return null
@@ -45,9 +46,9 @@ class DnsCache(private val maxEntries: Int = 1000, private val now: () -> Long =
      */
     val generation: Int get() = synchronized(entries) { clears }
 
-    fun put(query: ByteArray, q: Question, response: ByteArray, key: String = Dns.cacheKey(query, q), generation: Int = this.generation) {
-        // 切り詰められた答えは不完全なので覚えない
-        if (Dns.isTruncated(response)) return
+    fun put(query: ByteArray, q: Question, response: ByteArray, key: String? = Dns.cacheKey(query, q), generation: Int = this.generation) {
+        // ふつうでない問い合わせ (key が null) の答えと、切り詰められた (不完全な) 答えは覚えない
+        if (key == null || Dns.isTruncated(response)) return
         val ttl = Dns.cacheTtl(response).coerceAtMost(MAX_TTL_SECONDS)
         if (ttl <= 0) return
         val t = now()

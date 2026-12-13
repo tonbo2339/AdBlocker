@@ -33,9 +33,6 @@ import io.github.tonbo2339.adblocker.surface.Notifications
 import io.github.tonbo2339.adblocker.surface.UiIntents
 import java.io.FileDescriptor
 import java.io.IOException
-import java.util.concurrent.ArrayBlockingQueue
-import java.util.concurrent.ThreadPoolExecutor
-import java.util.concurrent.TimeUnit
 
 /**
  * DNS だけを通すローカル VPN。
@@ -332,14 +329,8 @@ class AdBlockVpnService : VpnService() {
     /** previous: 作り直す前のワーカー。それが古い tun を閉じてから新しい tun を作る。 */
     private fun runVpn(stopFd: FileDescriptor, previous: Thread?) {
         val me = Thread.currentThread()
-        // 上限を超えたら古い問い合わせから捨てる (アプリ側は応答が無ければ再送する)
-        val executor = ThreadPoolExecutor(
-            FORWARD_THREADS, FORWARD_THREADS, IDLE_THREAD_KEEP_ALIVE_S, TimeUnit.SECONDS,
-            ArrayBlockingQueue(MAX_PENDING_QUERIES), ThreadPoolExecutor.DiscardOldestPolicy(),
-        ).apply {
-            // 問い合わせが無い間 (画面を消している間など) は、転送のスレッドを残さない
-            allowCoreThreadTimeOut(true)
-        }
+        // 上限を超えたら、いちばん多く待っているアプリの古い問い合わせから捨てる (アプリ側は応答が無ければ再送する)
+        val pool = ForwardPool(FORWARD_THREADS, IDLE_THREAD_KEEP_ALIVE_S, MAX_PENDING_QUERIES)
         var tun: ParcelFileDescriptor? = null
         var stoppedByRequest = false
         try {
@@ -372,13 +363,13 @@ class AdBlockVpnService : VpnService() {
                 Log.w(VPN_TAG, "establish() returned null (VPN permission missing?)")
                 return
             }
-            stoppedByRequest = runTunLoop(fd, stopFd, executor, handler)
+            stoppedByRequest = runTunLoop(fd, stopFd, pool, handler)
             DebugLog.i(VPN_TAG, if (stoppedByRequest) "worker stopped" else "tun closed")
         } catch (e: Exception) {
             Log.e(VPN_TAG, "VPN loop stopped", e)
             DebugLog.w(VPN_TAG, "VPN loop stopped", e)
         } finally {
-            executor.shutdownNow()
+            pool.shutdownNow()
             try {
                 tun?.close()
             } catch (_: IOException) {

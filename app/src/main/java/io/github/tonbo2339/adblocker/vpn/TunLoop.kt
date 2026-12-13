@@ -7,13 +7,12 @@ import android.system.StructPollfd
 import io.github.tonbo2339.adblocker.dns.Packets
 import java.io.FileDescriptor
 import java.io.FileOutputStream
-import java.util.concurrent.ExecutorService
 
 /**
  * tun からクエリを読み続けて [QueryHandler] に渡す。停止要求 (stopFd に書き込みがあった) で抜けたら true、tun が閉じられたら false。
  * 呼ぶスレッドを占有する (VPN のワーカースレッドが呼ぶ)。
  */
-internal fun runTunLoop(tunFd: FileDescriptor, stopFd: FileDescriptor, executor: ExecutorService, handler: QueryHandler): Boolean {
+internal fun runTunLoop(tunFd: FileDescriptor, stopFd: FileDescriptor, pool: ForwardPool, handler: QueryHandler): Boolean {
     val out = FileOutputStream(tunFd)
     val buf = ByteArray(MTU)
     val tunPoll = StructPollfd().apply {
@@ -50,6 +49,6 @@ internal fun runTunLoop(tunFd: FileDescriptor, stopFd: FileDescriptor, executor:
             Packets.tcpReset(buf, n)?.let { handler.writePacket(out, it) }
             continue
         }
-        handler.handle(query, out, executor)
+        handler.handle(query, out, pool)
     }
 }

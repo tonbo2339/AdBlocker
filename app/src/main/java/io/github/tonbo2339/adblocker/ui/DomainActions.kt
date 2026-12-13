@@ -40,12 +40,16 @@ object DomainActions {
                 toast(activity, activity.getString(R.string.rule_removed))
             }
         } else {
-            val kind = if (blocked) UserRules.Kind.ALLOW else UserRules.Kind.BLOCK
-            val label = if (kind == UserRules.Kind.ALLOW) R.string.action_allow else R.string.action_block
-            actions += Action(activity.getString(label)) {
-                Core.rulesAdd(activity, kind, domain)
-                val done = if (kind == UserRules.Kind.ALLOW) R.string.rule_added_allow else R.string.rule_added_block
-                toast(activity, activity.getString(done, domain))
+            // 問い合わせ名はアプリが選んだもの。ふつうのドメイン名のときだけ、ブロック・許可を出す
+            // ("*"・"0.0.0.0/1"・"com" などが、見た目よりずっと広く効くルールにならないように)
+            UserRules.domainRuleOrNull(domain)?.let { rule ->
+                val kind = if (blocked) UserRules.Kind.ALLOW else UserRules.Kind.BLOCK
+                val label = if (kind == UserRules.Kind.ALLOW) R.string.action_allow else R.string.action_block
+                actions += Action(activity.getString(label)) {
+                    Core.rulesAdd(activity, kind, rule)
+                    val done = if (kind == UserRules.Kind.ALLOW) R.string.rule_added_allow else R.string.rule_added_block
+                    toast(activity, activity.getString(done, rule))
+                }
             }
         }
         actions += Action(activity.getString(R.string.action_copy)) {
