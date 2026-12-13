@@ -36,8 +36,8 @@ android {
         applicationId = "io.github.tonbo2339.adblocker"
         minSdk = 26
         targetSdk = 37
-        versionCode = 17
-        versionName = "0.9.1"
+        versionCode = 18
+        versionName = "0.9.2"
     }
 
     signingConfigs {
