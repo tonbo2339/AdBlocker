@@ -34,6 +34,9 @@ internal class QueryHandler(
      */
     private fun ownerOf(query: DnsQuery): String? = if (QueryLog.enabled) apps.ownerOf(query) else null
 
+    /** 待たされる問い合わせのアプリを調べる回数の上限 (100 ms に 32 回 = 1 秒に 320 回まで。超えた分は ANY_OWNER の列) */
+    private val ownerLookups = LookupBudget(maxPerWindow = 32, windowNanos = 100_000_000L)
+
     fun handle(query: DnsQuery, out: FileOutputStream, pool: ForwardPool) {
         val question = Dns.parseQuestion(query.dns)
         if (question == null) {
@@ -60,8 +63,9 @@ internal class QueryHandler(
         // 転送している間に回線が替わってキャッシュが消されたら、古い回線の答えは覚えない
         val generation = cache.generation
         // 待たされるときは、アプリごとに分けて順番に転送する (1 つのアプリの大量の問い合わせで、ほかのアプリが答えをもらえなくならないように)。
-        // アプリが分からないもの (UNKNOWN_UID) は、ANY_OWNER と同じ 1 つの列にまとめる
-        val owner = if (pool.busy) apps.uidOf(query) else ForwardPool.ANY_OWNER
+        // アプリが分からないもの (UNKNOWN_UID) は、ANY_OWNER と同じ 1 つの列にまとめる。
+        // 調べるのは binder の呼び出しなので、回数に上限を付ける (大量の問い合わせで tun の読み取りが遅くならないように。セキュリティの見直し 2026-12-13)
+        val owner = if (pool.busy && ownerLookups.tryAcquire(System.nanoTime())) apps.uidOf(query) else ForwardPool.ANY_OWNER
         pool.execute(owner) {
             // 転送のスレッドから例外が漏れると、プロセスごと落ちる (VPN は START_STICKY なので、起動のたびに落ち続ける)
             try {

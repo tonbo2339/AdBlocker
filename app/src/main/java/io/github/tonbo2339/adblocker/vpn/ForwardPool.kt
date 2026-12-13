@@ -41,6 +41,26 @@ internal class ForwardPool(private val threads: Int, keepAliveSeconds: Long, max
 }
 
 /**
+ * 一定の時間 (window) の中で、何回まで許すか。tun の読み取りスレッドで、問い合わせたアプリを調べる (binder の呼び出し) 回数を抑える。
+ * 待たされる問い合わせが大量に来ても、読み取りが binder の呼び出しで遅くならない (超えた分はアプリを調べず ANY_OWNER の列に入れる)。
+ * tun の読み取りスレッドだけで使う (同期しない)。
+ */
+internal class LookupBudget(private val maxPerWindow: Int, private val windowNanos: Long) {
+    private var windowStart = Long.MIN_VALUE
+    private var used = 0
+
+    fun tryAcquire(nowNanos: Long): Boolean {
+        if (windowStart == Long.MIN_VALUE || nowNanos - windowStart >= windowNanos || nowNanos < windowStart) {
+            windowStart = nowNanos
+            used = 0
+        }
+        if (used >= maxPerWindow) return false
+        used++
+        return true
+    }
+}
+
+/**
  * アプリ (owner) ごとの待ち行列。取り出すときは、アプリの順番に 1 件ずつ (ラウンドロビン)。
  * 合わせて maxPending 件を超えたら、いちばん多く待っているアプリの、いちばん古いものを捨てる
  * (たくさん送っているアプリが自分の問い合わせを押し出すだけで、ほかのアプリのものは捨てない。アプリ側は答えが無ければ再送する)。
