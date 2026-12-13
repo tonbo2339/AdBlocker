@@ -192,7 +192,7 @@ class AdBlockVpnService : VpnService() {
         // 前のサービスの終了と重なって届いた Wi-Fi の通知が、古い名前を残していることがある (Wi-Fi の無い回線だと、
         // 通知が来ないので、ずっと「ブロックしない Wi-Fi」のままになる)。始める前に消しておく
         WifiNetworks.setCurrent(this, null)
-        ssidMonitor = SsidMonitor(this, logHidden = true) { WifiNetworks.setCurrent(this, it) }.apply { start() }
+        ssidMonitor = SsidMonitor(this, logHidden = true) { ssid, security -> WifiNetworks.setCurrent(this, ssid, security) }.apply { start() }
         mainHandler.postDelayed(statsFlusher, STATS_FLUSH_INTERVAL_MS)
         registerReceiver(packageAdded, IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply { addDataScheme("package") })
     }

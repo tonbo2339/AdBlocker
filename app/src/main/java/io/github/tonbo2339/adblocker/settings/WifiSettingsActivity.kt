@@ -73,7 +73,7 @@ class WifiSettingsActivity : SettingsPageActivity() {
         footer(R.string.unblocked_wifi_footer)
 
         // 画面を開いている間だけ見る (VPN サービスとは別に。VPN が止まっていても今の Wi-Fi を出す)
-        monitor = SsidMonitor(this@WifiSettingsActivity) { ssid ->
+        monitor = SsidMonitor(this@WifiSettingsActivity) { ssid, _ ->
             runOnUiThread {
                 current = ssid
                 if (!isDestroyed) refresh()

@@ -42,7 +42,7 @@ Once installed, the app checks for new versions and updates itself.
 - **Block & Allow Domains**: Block or allow domains yourself. A rule also covers subdomains, and allow rules win. You can use the wildcard `*` (such as `ads.*` or `*tracker*`) and IP addresses or ranges (such as `203.0.113.0/24`; for blocking only). An IP address blocks any name that resolves to it.
 - **Rules as text**: Import or export your rules as a plain text file (one rule per line, `@@` for allow; hosts files can be read too; up to 5,000 rules per import).
 - **Excluded Apps**: Chosen apps bypass ad blocking and connect as usual (for apps that break with ad blocking).
-- **Wi-Fi Without Blocking**: Ads are not blocked on Wi-Fi networks you choose by name, such as a home network that already blocks ads. Switches automatically, even while the app is closed. Reading the Wi-Fi name requires location access ("Allow all the time" to switch while the app is closed) and the phone's Location turned on, but your location itself is never used.
+- **Wi-Fi Without Blocking**: Ads are not blocked on Wi-Fi networks you choose by name, such as a home network that already blocks ads. A network without a password does not turn blocking off, even if it has the same name as one you have joined with a password (protection against fake Wi-Fi, Android 12 and later). Switches automatically, even while the app is closed. Reading the Wi-Fi name requires location access ("Allow all the time" to switch while the app is closed) and the phone's Location turned on, but your location itself is never used.
 
 ### Turning it on and off
 

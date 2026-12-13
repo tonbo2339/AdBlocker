@@ -44,6 +44,7 @@ object Prefs {
     private const val KEY_ETAG = "etag_"
     private const val KEY_LAST_MODIFIED = "last_modified_"
     private const val KEY_UNBLOCKED_WIFI = "unblocked_wifi"
+    private const val KEY_UNBLOCKED_WIFI_KEYED = "unblocked_wifi_keyed"
     private const val KEY_DEVELOPER_MODE = "developer_mode"
     private const val KEY_DEBUG_LOG = "debug_log"
     private val STATE_KEYS = setOf(KEY_ENABLED, KEY_NOTIFICATION_PERMISSION_ASKED, KEY_PAUSED_UNTIL, KEY_BLOCKLIST_CHECKED_AT)
@@ -264,6 +265,14 @@ object Prefs {
 
     fun setUnblockedWifi(context: Context, ssids: Set<String>) {
         prefs(context).edit { putStringSet(KEY_UNBLOCKED_WIFI, HashSet(ssids)) }
+    }
+
+    /** 広告ブロックをしない Wi-Fi のうち、鍵ありでつながったことがある名前 (WifiNetworks)。端末ごとの状態なのでバックアップしない。 */
+    fun unblockedWifiKeyed(context: Context): Set<String> =
+        state(context).getStringSet(KEY_UNBLOCKED_WIFI_KEYED, null)?.toSet().orEmpty()
+
+    fun setUnblockedWifiKeyed(context: Context, ssids: Set<String>) {
+        state(context).edit { putStringSet(KEY_UNBLOCKED_WIFI_KEYED, HashSet(ssids)) }
     }
 
     /** 開発者モード (アップデートの画面でバージョンを 5 回タップすると出る)。端末ごとの状態なのでバックアップしない。 */
